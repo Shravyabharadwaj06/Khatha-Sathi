@@ -26,3 +26,19 @@ export function reminderText({ name, amount, shop, link }) {
 }
 
 export const waLink = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+// Who owes money and for how long. Age = days since their last payment
+// (or since their first udhaar if they never paid). Oldest first.
+export function overdueList(state, now = Date.now()) {
+  const out = [];
+  for (const name of state.customers) {
+    const mine = state.entries.filter((e) => e.customer === name);
+    const balance = mine.reduce((n, e) => n + (e.type === 'udhaar' ? e.amount : -e.amount), 0);
+    if (balance <= 0) continue;
+    const pays = mine.filter((e) => e.type === 'payment').map((e) => e.ts);
+    const udh = mine.filter((e) => e.type === 'udhaar').map((e) => e.ts);
+    const since = pays.length ? Math.max(...pays) : Math.min(...udh);
+    out.push({ name, balance, days: Math.max(0, Math.floor((startOfDay(now) - startOfDay(since)) / DAY)) });
+  }
+  return out.sort((a, b) => b.days - a.days || b.balance - a.balance);
+}

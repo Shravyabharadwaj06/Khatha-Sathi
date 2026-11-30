@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Home, Users, Mic, History, ArrowLeft, Search, Volume2, Check, X, ChevronRight, Languages,
-  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, BarChart3,
+  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, Bell,
 } from 'lucide-react';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
@@ -12,6 +12,7 @@ import './style.css';
 import './theme.css';
 import { CashflowChart, Gauge } from './components/Charts.jsx';
 import CollectSheet from './components/CollectSheet.jsx';
+import Reminders from './components/Reminders.jsx';
 import { cashflow, recoveryPct } from './lib/analytics.js';
 import { parseCommand } from './lib/nluParser.js';
 import { amountToSpeech } from './lib/numberParser.js';
@@ -198,7 +199,7 @@ function App() {
             <button onClick={() => go('/voice')}><Mic size={20} />Voice</button>
             <button onClick={() => setCollect(top?.balance ? top.name : '')}><Wallet size={20} />Collect</button>
             <button onClick={() => go('/customers')}><Users size={20} />Customers</button>
-            <button onClick={() => go('/history')}><BarChart3 size={20} />Reports</button>
+            <button onClick={() => go('/reminders')}><Bell size={20} />Reminders</button>
           </div>
           <section className="panel">
             <div className="section-head"><div><span className="eyebrow">CASH FLOW</span><h2>Udhaar vs Payment</h2></div>
@@ -269,6 +270,8 @@ function App() {
         </main>
       )}
 
+      {route === '/reminders' && <Reminders ledger={ledger} settings={settings} onBack={() => go('/')} />}
+
       {route === '/voice' && (
         <main className="voice-page">
           <button className="back-link" onClick={() => go('/')}><ArrowLeft /> <span className="eyebrow">VOICE KHATA</span></button>
@@ -300,7 +303,7 @@ function App() {
           )}
 
           {stage === 'listening' && (
-            <div className="listening"><div className="pulse"><Mic /></div><span className="eyebrow">I'M LISTENING...</span><p>Say a sale or a payment</p><button className="secondary" onClick={() => setStage('idle')}>Stop listening</button></div>
+            <div className="listening"><div className="wave" aria-hidden="true">{Array.from({ length: 15 }, (_, i) => <i key={i} />)}</div><div className="pulse"><Mic /></div><span className="eyebrow">I'M LISTENING...</span><p>Say a sale or a payment</p><button className="secondary" onClick={() => setStage('idle')}>Stop listening</button></div>
           )}
 
           {stage === 'review' && draft && (

@@ -78,3 +78,14 @@ a.primary{text-decoration:none;text-align:center}a.primary.off{opacity:.4;pointe
 .tick path{fill:none;stroke:var(--g);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:draw0 .4s .5s forwards}
 @keyframes draw0{to{stroke-dashoffset:0}}
 .sheet .primary.full{margin-top:12px}
+/* reminders + voice waveform */
+.remind{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line)}
+.remind .amt{font:700 13px Manrope;font-variant-numeric:tabular-nums}
+.remind small{display:block;font-size:9px;margin-top:4px}
+.age.hot{color:var(--red)}.age.warm{color:var(--amb)}.age.ok{color:var(--mu)}
+.wa-mini{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#25d366,#128c7e);color:#04130d}
+.wave{display:flex;align-items:center;justify-content:center;gap:4px;height:44px;margin:4px 0 14px}
+.wave i{width:4px;height:8px;border-radius:3px;background:var(--g);animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}.wave i:nth-child(5n){animation-delay:.45s}
+@keyframes wv{50%{height:40px}}
+@media(prefers-reduced-motion:reduce){.wave i,.pulse{animation:none}}
