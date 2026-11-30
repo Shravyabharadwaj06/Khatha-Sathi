@@ -25,7 +25,13 @@ export function reminderText({ name, amount, shop, link }) {
   return `Namaste ${name} ji, ${shop} ke khate mein aapka ₹${Number(amount).toLocaleString('en-IN')} baaki hai. UPI se bhej sakte hain: ${link}\nDhanyavaad!`;
 }
 
-export const waLink = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+export const cleanPhone = (v = '') => { const d = String(v).replace(/\D/g, ''); return d.length === 10 ? '91' + d : d.length >= 11 ? d : ''; };
+export const waLink = (text, phone) => `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(text)}`;
+
+export function statementText({ name, entries, balance, shop }) {
+  const lines = entries.slice(0, 6).map((e) => `${e.date} ${e.type === 'udhaar' ? '+' : '-'}₹${e.amount} ${e.note || ''}`.trim());
+  return `${shop} - ${name} ji ka khata\n${lines.join('\n')}\nTotal baaki: ₹${Number(balance).toLocaleString('en-IN')}`;
+}
 
 // Who owes money and for how long. Age = days since their last payment
 // (or since their first udhaar if they never paid). Oldest first.

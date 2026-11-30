@@ -23,3 +23,11 @@ test('overdue list only has people who owe, oldest first', () => {
   for (let i = 1; i < l.length; i++) assert.ok(l[i - 1].days >= l[i].days);
   assert.equal(l.reduce((n, r) => n + r.balance, 0), summary(s).outstanding);
 });
+
+import { cleanPhone, waLink, statementText } from '../src/lib/analytics.js';
+test('phone cleaning and wa link', () => {
+  assert.equal(cleanPhone('98765 43210'), '919876543210');
+  assert.equal(cleanPhone('123'), '');
+  assert.ok(waLink('hi', '9876543210').startsWith('https://wa.me/919876543210?text='));
+  assert.match(statementText({ name: 'Ramesh', entries: [], balance: 340, shop: 'S' }), /Total baaki: ₹340/);
+});

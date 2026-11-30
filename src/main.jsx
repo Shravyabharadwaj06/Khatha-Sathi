@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Home, Users, Mic, History, ArrowLeft, Search, Volume2, Check, X, ChevronRight, Languages,
-  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, Bell,
+  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, Bell, Upload, FileText,
 } from 'lucide-react';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
@@ -13,7 +13,7 @@ import './theme.css';
 import { CashflowChart, Gauge } from './components/Charts.jsx';
 import CollectSheet from './components/CollectSheet.jsx';
 import Reminders from './components/Reminders.jsx';
-import { cashflow, recoveryPct } from './lib/analytics.js';
+import { cashflow, recoveryPct, statementText, waLink, cleanPhone } from './lib/analytics.js';
 import { parseCommand } from './lib/nluParser.js';
 import { amountToSpeech } from './lib/numberParser.js';
 import {
@@ -47,6 +47,8 @@ function App() {
   const [collect, setCollect] = useState(null); // null | customer name | ''
   const [range, setRange] = useState(7);
   const [settings, setSettings] = useState(() => { try { return JSON.parse(localStorage.getItem('khata-shop')) || { shop: 'Khata Saathi Store', upi: 'khatasaathi@upi' }; } catch { return { shop: 'Khata Saathi Store', upi: 'khatasaathi@upi' }; } });
+  const [phones, setPhones] = useState(() => { try { return JSON.parse(localStorage.getItem('khata-phones')) || {}; } catch { return {}; } });
+  useEffect(() => { try { localStorage.setItem('khata-phones', JSON.stringify(phones)); } catch { /* ignore */ } }, [phones]);
   useEffect(() => { try { localStorage.setItem('khata-shop', JSON.stringify(settings)); } catch { /* ignore */ } }, [settings]);
 
   useEffect(() => saveState(ledger), [ledger]);
@@ -124,6 +126,21 @@ function App() {
     URL.revokeObjectURL(url);
   }
 
+  function backup() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ledger, phones, settings })], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: `khata-backup-${today.replace(/\//g, '-')}.json` }).click();
+    URL.revokeObjectURL(url);
+  }
+  function restore(file) {
+    if (!file) return;
+    file.text().then((t) => {
+      const d = JSON.parse(t);
+      if (!Array.isArray(d.ledger?.customers) || !Array.isArray(d.ledger?.entries)) throw new Error('bad');
+      setLedger(d.ledger); setPhones(d.phones || {}); if (d.settings?.shop) setSettings(d.settings);
+      notify('Backup restore ho gaya');
+    }).catch(() => notify('Yeh valid backup file nahi hai.'));
+  }
+
   // ---- small view helpers -------------------------------------------------
   const nav = (
     <nav>
@@ -160,6 +177,8 @@ function App() {
           <h2>{name}</h2>
           <button className="sound" onClick={() => { speak(`${name} ka balance ${amountToSpeech(row.balance)} hai`, language); notify(`${name} ka balance ${fmt(row.balance)} hai`); }}><Volume2 /> Balance suniye</button>
           <div className="balance-panel"><small>TOTAL UDHAAR</small><strong>{fmt(row.balance)}</strong><span>{mine.length} entries</span></div>
+          <label className="field phone">PHONE (WhatsApp ke liye)<input inputMode="tel" placeholder="10 digit number" value={phones[name] || ''} onChange={(e) => setPhones((p) => ({ ...p, [name]: e.target.value }))} /></label>
+          <a className="secondary full stmt" href={waLink(statementText({ name, entries: mine, balance: row.balance, shop: settings.shop }), phones[name])} target="_blank" rel="noreferrer"><FileText size={15} /> Statement WhatsApp karein{cleanPhone(phones[name]) ? '' : ' (number chunein)'}</a>
           <h3>LEN-DEN KA ITIHAAS</h3>
           {mine.slice(0, 6).map((e) => entryLine(e, true))}
           {row.balance > 0 && <button className="primary full" onClick={() => { setSelected(null); setCollect(name); }}><Wallet size={18} /> Collect payment</button>}
@@ -257,6 +276,8 @@ function App() {
           </div>
           <div className="tool-row">
             <button className="secondary" onClick={exportCSV}><Download size={14} /> Export CSV</button>
+            <button className="secondary" onClick={backup}><Download size={14} /> Backup</button>
+            <label className="secondary filebtn"><Upload size={14} /> Restore<input type="file" accept="application/json" hidden onChange={(e) => { restore(e.target.files[0]); e.target.value = ''; }} /></label>
             <button className="secondary" onClick={() => { if (confirm('Sample data wapas laayein? Aapki entries hat jaayengi.')) { setLedger(resetState()); notify('Demo data reset'); } }}><RotateCcw size={14} /> Reset demo</button>
           </div>
           <section className="timeline">
@@ -270,7 +291,7 @@ function App() {
         </main>
       )}
 
-      {route === '/reminders' && <Reminders ledger={ledger} settings={settings} onBack={() => go('/')} />}
+      {route === '/reminders' && <Reminders ledger={ledger} settings={settings} phones={phones} onBack={() => go('/')} />}
 
       {route === '/voice' && (
         <main className="voice-page">

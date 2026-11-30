@@ -4,14 +4,14 @@ import { overdueList, upiLink, reminderText, waLink } from '../lib/analytics.js'
 import { fmt } from '../lib/ledger.js';
 
 // One-tap WhatsApp reminders, sorted by how long the money has been pending.
-export default function Reminders({ ledger, settings, onBack }) {
+export default function Reminders({ ledger, settings, phones = {}, onBack }) {
   const list = overdueList(ledger);
   const total = list.reduce((n, r) => n + r.balance, 0);
   const tone = (d) => (d >= 14 ? 'hot' : d >= 7 ? 'warm' : 'ok');
   const link = (r) => waLink(reminderText({
     name: r.name, amount: r.balance, shop: settings.shop,
     link: upiLink({ upi: settings.upi, shop: settings.shop, amount: r.balance, note: `Khata ${r.name}` }),
-  }));
+  }), phones[r.name]);
   return (
     <main>
       <button className="back-link" onClick={onBack}><ArrowLeft /> <span className="eyebrow">HOME</span></button>

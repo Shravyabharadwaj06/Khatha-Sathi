@@ -89,3 +89,7 @@ a.primary{text-decoration:none;text-align:center}a.primary.off{opacity:.4;pointe
 .wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}.wave i:nth-child(5n){animation-delay:.45s}
 @keyframes wv{50%{height:40px}}
 @media(prefers-reduced-motion:reduce){.wave i,.pulse{animation:none}}
+/* phone, statement, backup */
+.filebtn{cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px;font-size:10px;font-weight:700;margin-top:0}
+.tool-row{flex-wrap:wrap}.sheet .phone{text-align:left;margin:4px 0 8px}
+a.stmt{text-decoration:none}
