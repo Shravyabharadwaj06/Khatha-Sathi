@@ -31,3 +31,11 @@ test('phone cleaning and wa link', () => {
   assert.ok(waLink('hi', '9876543210').startsWith('https://wa.me/919876543210?text='));
   assert.match(statementText({ name: 'Ramesh', entries: [], balance: 340, shop: 'S' }), /Total baaki: ₹340/);
 });
+
+import { encodeShare, decodeShare } from '../src/lib/analytics.js';
+test('share link round-trips (incl. unicode) and rejects junk', () => {
+  const h = '#share=' + encodeShare({ shop: 'चाय Store', upi: 'a@upi', name: 'Ramesh', balance: 340, entries: [{ date: '01/01/2026', type: 'udhaar', amount: 340, note: 'Atta, tel ₹' }] });
+  const d = decodeShare(h);
+  assert.equal(d.shop, 'चाय Store'); assert.equal(d.balance, 340); assert.equal(d.entries[0].type, 'udhaar');
+  assert.equal(decodeShare('#share=%%%'), null); assert.equal(decodeShare(''), null);
+});

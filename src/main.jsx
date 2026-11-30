@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Home, Users, Mic, History, ArrowLeft, Search, Volume2, Check, X, ChevronRight, Languages,
-  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, Bell, Upload, FileText,
+  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, Bell, Upload, FileText, Share2, Zap,
 } from 'lucide-react';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
@@ -13,7 +13,8 @@ import './theme.css';
 import { CashflowChart, Gauge } from './components/Charts.jsx';
 import CollectSheet from './components/CollectSheet.jsx';
 import Reminders from './components/Reminders.jsx';
-import { cashflow, recoveryPct, statementText, waLink, cleanPhone } from './lib/analytics.js';
+import SharedView from './components/SharedView.jsx';
+import { cashflow, recoveryPct, statementText, waLink, cleanPhone, overdueList, shareUrl, decodeShare } from './lib/analytics.js';
 import { parseCommand } from './lib/nluParser.js';
 import { amountToSpeech } from './lib/numberParser.js';
 import {
@@ -30,6 +31,20 @@ const DEMO_COMMANDS = [
 function dayTag(date, today, yesterday, twoAgo) {
   return date === today ? 'AAJ' : date === yesterday ? 'KAL' : date === twoAgo ? 'PARSO' : '·';
 }
+
+function CountUp({ value }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setV(value);
+    let raf; const t0 = performance.now(), from = 0;
+    const tick = (t) => { const k = Math.min(1, (t - t0) / 900); setV(Math.round(from + (value - from) * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{fmt(v)}</>;
+}
+
+const Wave = ({ live }) => <div className={'wave' + (live ? ' live' : '')} aria-hidden="true">{Array.from({ length: 21 }, (_, i) => <i key={i} style={{ animationDelay: `${(i * 97) % 700}ms`, animationDuration: `${800 + (i * 53) % 500}ms` }} />)}</div>;
 
 function App() {
   const [route, setRoute] = useState(location.pathname);
@@ -71,6 +86,8 @@ function App() {
   const top = rows[0];
   const flow = useMemo(() => cashflow(ledger, range), [ledger, range]);
   const pct = recoveryPct(stats);
+  const late = useMemo(() => overdueList(ledger).filter((r) => r.days >= 7), [ledger]);
+  const lateTotal = late.reduce((n, r) => n + r.balance, 0);
 
   // ---- voice / text command flow --------------------------------------------
   function handleCommand(text) {
@@ -165,6 +182,14 @@ function App() {
     </div>
   );
 
+  function shareTrack(name, balance, mine) {
+    const url = shareUrl(location.origin, { shop: settings.shop, upi: settings.upi, name, balance, entries: mine });
+    const text = `Namaste ${name} ji, ${settings.shop} ke khate ka live-style link: ${url}`;
+    if (navigator.share) navigator.share({ title: 'Khata link', text, url }).catch(() => {});
+    else window.open(waLink(text, phones[name]), '_blank');
+    navigator.clipboard?.writeText(url).then(() => notify('Link copy ho gaya'), () => {});
+  }
+
   function customerSheet(name) {
     const row = rows.find((r) => r.name === name);
     if (!row) return null;
@@ -178,6 +203,7 @@ function App() {
           <button className="sound" onClick={() => { speak(`${name} ka balance ${amountToSpeech(row.balance)} hai`, language); notify(`${name} ka balance ${fmt(row.balance)} hai`); }}><Volume2 /> Balance suniye</button>
           <div className="balance-panel"><small>TOTAL UDHAAR</small><strong>{fmt(row.balance)}</strong><span>{mine.length} entries</span></div>
           <label className="field phone">PHONE (WhatsApp ke liye)<input inputMode="tel" placeholder="10 digit number" value={phones[name] || ''} onChange={(e) => setPhones((p) => ({ ...p, [name]: e.target.value }))} /></label>
+          <button className="primary full" onClick={() => shareTrack(name, row.balance, mine)}><Share2 size={15} /> Tracking link bhejein</button>
           <a className="secondary full stmt" href={waLink(statementText({ name, entries: mine, balance: row.balance, shop: settings.shop }), phones[name])} target="_blank" rel="noreferrer"><FileText size={15} /> Statement WhatsApp karein{cleanPhone(phones[name]) ? '' : ' (number chunein)'}</a>
           <h3>LEN-DEN KA ITIHAAS</h3>
           {mine.slice(0, 6).map((e) => entryLine(e, true))}
@@ -208,7 +234,7 @@ function App() {
           </div>
           <div className="hero">
             <small>AAPKO MILENGE · {stats.pending} KHAATE BAAKI</small>
-            <strong>{fmt(stats.outstanding)}</strong>
+            <strong><CountUp value={stats.outstanding} /></strong>
             <div className="flow">
               <div><small><ArrowUpRight size={11} /> UDHAAR DIYA</small><b>{fmt(stats.given)}</b></div>
               <div><small><ArrowDownLeft size={11} /> PAYMENT MILA</small><b>{fmt(stats.received)}</b></div>
@@ -220,6 +246,13 @@ function App() {
             <button onClick={() => go('/customers')}><Users size={20} />Customers</button>
             <button onClick={() => go('/reminders')}><Bell size={20} />Reminders</button>
           </div>
+          {late.length > 0 && (
+            <button className="insight" onClick={() => go('/reminders')}>
+              <span className="ins-ic"><Zap size={18} /></span>
+              <span><b>{fmt(lateTotal)} atka hua hai</b><small>{late.length} grahak 7+ din se baaki · sabse purana {late[0].name} ({late[0].days} din)</small></span>
+              <ChevronRight size={16} />
+            </button>
+          )}
           <section className="panel">
             <div className="section-head"><div><span className="eyebrow">CASH FLOW</span><h2>Udhaar vs Payment</h2></div>
               <div className="seg">{[7, 30].map((d) => <button key={d} className={range === d ? 'on' : ''} onClick={() => setRange(d)}>{d} din</button>)}</div></div>
@@ -301,6 +334,7 @@ function App() {
           {stage === 'idle' && (
             <>
               <div className="voice-control">
+                <Wave />
                 <button className="big-mic" onClick={startListening}><Mic size={30} /><span>Tap to speak</span></button>
                 <div className="language-select"><Languages /><span>Speak in</span>
                   {Object.keys(LANGS).map((l) => <button className={language === l ? 'chosen' : ''} onClick={() => setLanguage(l)} key={l}>{l}</button>)}
@@ -324,7 +358,7 @@ function App() {
           )}
 
           {stage === 'listening' && (
-            <div className="listening"><div className="wave" aria-hidden="true">{Array.from({ length: 15 }, (_, i) => <i key={i} />)}</div><div className="pulse"><Mic /></div><span className="eyebrow">I'M LISTENING...</span><p>Say a sale or a payment</p><button className="secondary" onClick={() => setStage('idle')}>Stop listening</button></div>
+            <div className="listening"><Wave live /><div className="pulse"><Mic /></div><span className="eyebrow">I'M LISTENING...</span><p>Say a sale or a payment</p><button className="secondary" onClick={() => setStage('idle')}>Stop listening</button></div>
           )}
 
           {stage === 'review' && draft && (
@@ -366,4 +400,6 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+window.addEventListener('hashchange', () => location.reload());
+const shared = decodeShare(location.hash);
+createRoot(document.getElementById('root')).render(shared ? <SharedView data={shared} /> : <App />);

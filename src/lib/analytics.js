@@ -48,3 +48,24 @@ export function overdueList(state, now = Date.now()) {
   }
   return out.sort((a, b) => b.days - a.days || b.balance - a.balance);
 }
+
+// Shareable read-only "tracking link": a snapshot of one customer's khata is packed into the URL hash,
+// so it opens on any device without a backend. It is a snapshot (not live) and is regenerated on share.
+const b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = (t) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+
+export function encodeShare({ shop, upi, name, balance, entries, now = Date.now() }) {
+  const e = entries.slice(0, 10).map((x) => [x.date, x.type === 'udhaar' ? 'u' : 'p', x.amount, x.note || '']);
+  return b64(JSON.stringify({ s: shop, u: upi, n: name, b: balance, t: now, e }));
+}
+export function decodeShare(hash = '') {
+  const m = /^#share=([\w-]+)$/.exec(hash);
+  if (!m) return null;
+  try {
+    const d = JSON.parse(unb64(m[1]));
+    if (typeof d.n !== 'string' || !Array.isArray(d.e)) return null;
+    return { shop: String(d.s || ''), upi: String(d.u || ''), name: d.n, balance: Number(d.b) || 0, at: Number(d.t) || 0,
+      entries: d.e.map(([date, k, amount, note]) => ({ date, type: k === 'u' ? 'udhaar' : 'payment', amount: Number(amount) || 0, note: String(note) })) };
+  } catch { return null; }
+}
+export const shareUrl = (origin, payload) => `${origin}/#share=${encodeShare(payload)}`;

@@ -85,11 +85,17 @@ a.primary{text-decoration:none;text-align:center}a.primary.off{opacity:.4;pointe
 .age.hot{color:var(--red)}.age.warm{color:var(--amb)}.age.ok{color:var(--mu)}
 .wa-mini{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#25d366,#128c7e);color:#04130d}
 .wave{display:flex;align-items:center;justify-content:center;gap:4px;height:44px;margin:4px 0 14px}
-.wave i{width:4px;height:8px;border-radius:3px;background:var(--g);animation:wv 1s ease-in-out infinite}
+.wave i{width:4px;height:8px;transform-origin:center;opacity:.55;border-radius:3px;background:var(--g);animation:wv 1s ease-in-out infinite}
 .wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}.wave i:nth-child(5n){animation-delay:.45s}
-@keyframes wv{50%{height:40px}}
-@media(prefers-reduced-motion:reduce){.wave i,.pulse{animation:none}}
+@keyframes wv{50%{transform:scaleY(5)}}
 /* phone, statement, backup */
 .filebtn{cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px;font-size:10px;font-weight:700;margin-top:0}
 .tool-row{flex-wrap:wrap}.sheet .phone{text-align:left;margin:4px 0 8px}
 a.stmt{text-decoration:none}
+.wave.live i{opacity:1;animation-name:wv2}.wave:not(.live){margin:0 0 12px}.wave:not(.live) i{animation-name:wv3}
+@keyframes wv2{50%{transform:scaleY(5.2)}}@keyframes wv3{50%{transform:scaleY(2.2)}}
+/* insight + share */
+.insight{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:14px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#2d2113,#1a1710);border:1px solid #5a4217;color:var(--tx)}
+.insight b{display:block;font:700 14px Manrope;color:var(--amb)}.insight small{display:block;font-size:10px;color:var(--mu);margin-top:3px;line-height:1.4}.insight>span:nth-child(2){flex:1}
+.ins-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#3a2a10;color:var(--amb);flex:none}
+.paylink{margin:14px 0;text-decoration:none}.shared .hero strong{font-size:44px}
