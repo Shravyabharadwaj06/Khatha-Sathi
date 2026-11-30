@@ -2,9 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Home, Users, Mic, History, ArrowLeft, Search, Volume2, Check, X, ChevronRight, Languages,
-  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send,
+  CalendarDays, Sparkles, Download, Trash2, RotateCcw, Send, Wallet, ArrowDownLeft, ArrowUpRight, BarChart3,
 } from 'lucide-react';
+import '@fontsource/manrope/700.css';
+import '@fontsource/manrope/800.css';
+import '@fontsource/dm-sans/400.css';
+import '@fontsource/dm-sans/600.css';
 import './style.css';
+import './theme.css';
+import { CashflowChart, Gauge } from './components/Charts.jsx';
+import CollectSheet from './components/CollectSheet.jsx';
+import { cashflow, recoveryPct } from './lib/analytics.js';
 import { parseCommand } from './lib/nluParser.js';
 import { amountToSpeech } from './lib/numberParser.js';
 import {
@@ -35,6 +43,10 @@ function App() {
   const [speakBack, setSpeakBack] = useState(true);
   const [toast, setToast] = useState('');
   const status = useMemo(voiceStatus, []);
+  const [collect, setCollect] = useState(null); // null | customer name | ''
+  const [range, setRange] = useState(7);
+  const [settings, setSettings] = useState(() => { try { return JSON.parse(localStorage.getItem('khata-shop')) || { shop: 'Khata Saathi Store', upi: 'khatasaathi@upi' }; } catch { return { shop: 'Khata Saathi Store', upi: 'khatasaathi@upi' }; } });
+  useEffect(() => { try { localStorage.setItem('khata-shop', JSON.stringify(settings)); } catch { /* ignore */ } }, [settings]);
 
   useEffect(() => saveState(ledger), [ledger]);
   useEffect(() => {
@@ -54,6 +66,8 @@ function App() {
   const shown = ledger.entries.filter((e) => filter === 'all' || e.type === filter);
   const todays = ledger.entries.filter((e) => e.date === today);
   const top = rows[0];
+  const flow = useMemo(() => cashflow(ledger, range), [ledger, range]);
+  const pct = recoveryPct(stats);
 
   // ---- voice / text command flow --------------------------------------------
   function handleCommand(text) {
@@ -112,9 +126,12 @@ function App() {
   // ---- small view helpers -------------------------------------------------
   const nav = (
     <nav>
-      {[['/', Home, 'Home'], ['/customers', Users, 'Customers'], ['/voice', Mic, 'Voice Khata'], ['/history', History, 'History']].map(([p, I, n]) => (
+      {[['/', Home, 'Home'], ['/customers', Users, 'Customers']].map(([p, I, n]) => (
         <button className={route === p ? 'active' : ''} onClick={() => go(p)} key={p}><I size={19} /><span>{n}</span></button>
       ))}
+      <button className="fab" aria-label="Voice khata" onClick={() => go('/voice')}><Mic size={26} /></button>
+      <button onClick={() => setCollect('')}><Wallet size={19} /><span>Collect</span></button>
+      <button className={route === '/history' ? 'active' : ''} onClick={() => go('/history')}><History size={19} /><span>History</span></button>
     </nav>
   );
 
@@ -144,7 +161,8 @@ function App() {
           <div className="balance-panel"><small>TOTAL UDHAAR</small><strong>{fmt(row.balance)}</strong><span>{mine.length} entries</span></div>
           <h3>LEN-DEN KA ITIHAAS</h3>
           {mine.slice(0, 6).map((e) => entryLine(e, true))}
-          <button className="primary full" onClick={() => { setSelected(null); go('/voice'); }}><Mic size={18} /> Voice entry karein</button>
+          {row.balance > 0 && <button className="primary full" onClick={() => { setSelected(null); setCollect(name); }}><Wallet size={18} /> Collect payment</button>}
+          <button className="secondary full" onClick={() => { setSelected(null); go('/voice'); }}><Mic size={18} /> Voice entry karein</button>
         </section>
       </div>
     );
@@ -168,14 +186,30 @@ function App() {
             <span className="eyebrow">{now.toLocaleDateString('en-IN', { weekday: 'long' }).toUpperCase()} · {today}</span>
             <h1>Namaste!</h1><p>Your digital khata, always within reach.</p>
           </div>
-          <div className="overview">
-            <div className="ring"><span>OUTSTANDING</span><strong>{fmt(stats.outstanding)}</strong><small>{stats.pending} khaate baaki</small></div>
-            <div className="leader"><small>Sabse zyada baaki</small><b>{top?.name} <span>{fmt(top?.balance || 0)}</span></b><div className="bar"><i style={{ width: `${stats.outstanding ? Math.round(((top?.balance || 0) / stats.outstanding) * 100) : 0}%` }} /></div><small>{stats.customers} customers · {stats.customers - stats.pending} settled</small></div>
+          <div className="hero">
+            <small>AAPKO MILENGE · {stats.pending} KHAATE BAAKI</small>
+            <strong>{fmt(stats.outstanding)}</strong>
+            <div className="flow">
+              <div><small><ArrowUpRight size={11} /> UDHAAR DIYA</small><b>{fmt(stats.given)}</b></div>
+              <div><small><ArrowDownLeft size={11} /> PAYMENT MILA</small><b>{fmt(stats.received)}</b></div>
+            </div>
           </div>
-          <div className="quick-stats">
-            <button onClick={() => go('/customers')}><Users /><span><b>{stats.customers}</b><small>Total Customers</small></span><ChevronRight /></button>
-            <button onClick={() => go('/history')}><History /><span><b>{todays.length}</b><small>Today's Transactions</small></span><ChevronRight /></button>
+          <div className="actions">
+            <button onClick={() => go('/voice')}><Mic size={20} />Voice</button>
+            <button onClick={() => setCollect(top?.balance ? top.name : '')}><Wallet size={20} />Collect</button>
+            <button onClick={() => go('/customers')}><Users size={20} />Customers</button>
+            <button onClick={() => go('/history')}><BarChart3 size={20} />Reports</button>
           </div>
+          <section className="panel">
+            <div className="section-head"><div><span className="eyebrow">CASH FLOW</span><h2>Udhaar vs Payment</h2></div>
+              <div className="seg">{[7, 30].map((d) => <button key={d} className={range === d ? 'on' : ''} onClick={() => setRange(d)}>{d} din</button>)}</div></div>
+            <CashflowChart key={range} data={flow} />
+            <div className="legend"><span><i style={{ background: '#f5b454' }} />Udhaar diya</span><span><i style={{ background: '#34d399' }} />Payment mila</span></div>
+          </section>
+          <section className="panel health">
+            <Gauge pct={pct} />
+            <p><span className="eyebrow">COLLECTION HEALTH</span><br /><b>{fmt(stats.received)}</b> wapas aaya <b>{fmt(stats.given)}</b> udhaar mein se.<br />Sabse pehle <b>{top?.name}</b> ({fmt(top?.balance || 0)}) se maangein.</p>
+          </section>
           <section className="voice-card">
             <div className="voice-copy"><span className="eyebrow">VOICE KHATA</span><h2>Bolkar Khata Likhein</h2><p>Just speak. We'll take care of the rest.</p><span className="langs">Hindi · English · Kannada voice</span></div>
             <button className="mic-orb" onClick={() => go('/voice')} aria-label="Open voice khata"><Mic /></button>
@@ -301,6 +335,8 @@ function App() {
 
       {nav}
       {selected && customerSheet(selected)}
+      {collect !== null && <CollectSheet rows={rows} initial={collect} settings={settings} onSettings={setSettings}
+        onPaid={(n, a) => setLedger((l) => addEntry(l, { customer: n, amount: a, type: 'payment', note: 'UPI payment' }))} onClose={() => setCollect(null)} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
