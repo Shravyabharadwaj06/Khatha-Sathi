@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khatha-Sathi — component gallery (Phase 2)</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  body { padding: 32px 24px 80px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .lead { max-width: 72ch; color: var(--ink-soft); margin-top: 8px; }
+  h1 { margin-bottom: 4px; }
+  section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+  section > h2 { margin-bottom: 4px; }
+  section > .why { color: var(--ink-soft); font-size: var(--text-sm); margin-bottom: 20px; max-width: 70ch; }
+  .rack { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .item { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .tag { font-size: var(--text-xs); color: var(--ink-soft); letter-spacing: .04em; text-transform: uppercase; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-card); }
+  .gridrows { display: grid; gap: 0; min-width: 320px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .sw { border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
+  .sw i { display: block; height: 56px; }
+  .sw span { display: block; padding: 6px 8px; font-size: var(--text-xs); background: var(--surface); }
+  .type-sample { display: grid; gap: 6px; }
+  .type-sample p { display: flex; justify-content: space-between; gap: 24px; align-items: baseline; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+  .type-sample code { font-size: var(--text-xs); color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Component gallery</h1>
+  <p class="lead">Every component from the Phase 2 brief, in every state it has. This page and the prototype load the
+    same <code>tokens.css</code> + <code>components.css</code>, so if a state is missing here it does not exist.
+    Red appears only on <b>overdue</b>, <b>disputed</b> and <b>delete-all</b>.</p>
+
+  <!-- tokens -->
+  <section>
+    <h2>Colour tokens</h2>
+    <p class="why">Warm off-white paper, deep green for ownership and confirmed actions, saffron for the mic only,
+      red for money at risk. Text pairs are picked to clear 4.5:1 on their background.</p>
+    <div class="swatches">
+      <div class="sw"><i style="background:var(--bg)"></i><span><b>--bg</b> #FAF7F0 · paper</span></div>
+      <div class="sw"><i style="background:var(--surface-sunk)"></i><span><b>--surface-sunk</b> #F2EDE2</span></div>
+      <div class="sw"><i style="background:var(--green-700)"></i><span><b>--green-700</b> #175C43 · primary</span></div>
+      <div class="sw"><i style="background:var(--green-900)"></i><span><b>--green-900</b> #0E3A2B · ink on tint</span></div>
+      <div class="sw"><i style="background:var(--saffron-500)"></i><span><b>--saffron-500</b> #E08A1E · mic</span></div>
+      <div class="sw"><i style="background:var(--tint-saffron)"></i><span><b>--tint-saffron</b> · needs confirm</span></div>
+      <div class="sw"><i style="background:var(--red-600)"></i><span><b>--red-600</b> #B3261E · overdue only</span></div>
+      <div class="sw"><i style="background:var(--surface-ink)"></i><span><b>--surface-ink</b> #17231E · hero</span></div>
+    </div>
+  </section>
+
+  <!-- type -->
+  <section>
+    <h2>Type</h2>
+    <p class="why">One Noto Sans family for Latin, Kannada and Devanagari so a mixed sentence sits on one baseline.
+      Money uses tabular numerals and the biggest size on the screen. Body text never drops below 16px.</p>
+    <div class="type-sample">
+      <p><span class="num num--hero">₹12,480</span><code>--num-hero 3.25rem</code></p>
+      <p><span class="num num--xl" style="color:var(--saffron-700)">₹3,240</span><code>--num-xl 2.5rem · overdue</code></p>
+      <p><span style="font-size:var(--text-2xl);font-weight:700">Customers</span><code>--text-2xl</code></p>
+      <p><span style="font-size:var(--text-lg)">Ramesh · 3 hafte se baaki</span><code>--text-lg</code></p>
+      <p><span style="font-size:var(--text-base)">ರಮೇಶನಿಗೆ ₹340 ಉಧಾರ · रमेश का ₹340 उधार</span><code>--text-base · kn + hi</code></p>
+      <p><span class="small muted">12 Dec, 6:40 pm · voice entry</span><code>--text-sm</code></p>
+    </div>
+  </section>
+
+  <!-- mic -->
+  <section>
+    <h2>Mic button</h2>
+    <p class="why">The only solid saffron object on any screen. Four states: idle, listening (expanding ring + waveform),
+      thinking (three dots, no red), error (ink outline, message below — because red would read as money trouble).</p>
+    <div class="rack">
+      <div class="item"><span class="tag">idle</span><button class="ds-mic" data-state="idle" aria-label="Speak"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg></button><span class="ds-mic-label">Boliye</span></div>
+      <div class="item"><span class="tag">listening</span><button class="ds-mic" data-state="listening" aria-label="Listening"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg></button><span class="ds-mic-label">Sun rahe hain…</span></div>
+      <div class="item"><span class="tag">thinking</span><button class="ds-mic" data-state="thinking" aria-label="Thinking"><span class="ds-dots"><i></i><i></i><i></i></span></button><span class="ds-mic-label">Ek second…</span></div>
+      <div class="item"><span class="tag">error</span><button class="ds-mic" data-state="error" aria-label="Retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M20 9a8 8 0 0 0-14-3L4 10M4 15a8 8 0 0 0 14 3l2-4"/></svg></button><span class="ds-mic-label">Phir se boliye</span></div>
+    </div>
+  </section>
+
+  <!-- confirmation card -->
+  <section>
+    <h2>Confirmation card</h2>
+    <p class="why">Shown before every write. Transcript at top (so the shopkeeper sees what the machine heard, not a guess),
+      then editable rows. Anything inferred carries an amber hint and cannot be saved without a tap.</p>
+    <div class="rack">
+      <div class="panel" style="width:360px">
+        <div class="ds-confirm" style="border:none;box-shadow:none;padding:0">
+          <div class="ds-confirm__heard">“Ramesh ka teen sau chaalis udhaar”</div>
+          <div class="ds-confirm__row"><span class="ds-confirm__label">Customer</span><span class="ds-confirm__value">Ramesh</span></div>
+          <div class="ds-confirm__row"><span class="ds-confirm__label">Amount</span><span class="ds-confirm__value ds-confirm__amount num">₹340</span></div>
+          <div class="ds-confirm__row"><span class="ds-confirm__label">Type</span><span class="ds-confirm__value"><span class="ds-chip ds-chip--due">Udhaar</span></span></div>
+          <div class="ds-confirm__actions"><button class="ds-btn">Cancel</button><button class="ds-btn ds-btn--primary">Save</button></div>
+        </div>
+      </div>
+      <div class="panel" style="width:360px">
+        <div class="ds-hint"><b>!</b><span>Do naam milte hain — <b>Shanti</b> ya <b>Shanta</b>? Save tab tak band hai.</span></div>
+        <div class="ds-confirm" style="border:none;box-shadow:none;padding:0">
+          <div class="ds-confirm__heard">“Shanti ka do sau udhaar”</div>
+          <div class="ds-confirm__row"><span class="ds-confirm__label">Customer</span><span class="ds-confirm__value" style="color:var(--saffron-700)">Kis ka? Choose →</span></div>
+          <div class="ds-confirm__row"><span class="ds-confirm__label">Amount</span><span class="ds-confirm__value num">₹200</span></div>
+          <div class="ds-confirm__actions"><button class="ds-btn">Cancel</button><button class="ds-btn ds-btn--primary" disabled>Save</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- customer row + chips + age -->
+  <section>
+    <h2>Customer row, balance chip, ageing badge</h2>
+    <p class="why">A row answers three questions without opening it: who, how much, how late. Balance is the largest
+      element; the avatar is a letter, not a photo (nobody uploads customer photos).</p>
+    <div class="rack">
+      <div class="panel" style="width:380px;padding:0">
+        <div class="gridrows">
+          <button class="ds-row"><span class="ds-row__avatar">R</span><span class="ds-row__main"><span class="ds-row__name">Ramesh</span><br><span class="ds-row__meta">2 din pehle · udhaar</span></span><span class="ds-row__right"><span class="ds-row__bal num">₹340</span><br><span class="ds-age" data-age="new">2 din</span></span></button>
+          <button class="ds-row"><span class="ds-row__avatar">S</span><span class="ds-row__main"><span class="ds-row__name">Shanti</span><br><span class="ds-row__meta">18 din · no payment</span></span><span class="ds-row__right"><span class="ds-row__bal num" style="color:var(--saffron-700)">₹2,500</span><br><span class="ds-age" data-age="warm">18 din</span></span></button>
+          <button class="ds-row"><span class="ds-row__avatar">L</span><span class="ds-row__main"><span class="ds-row__name">Lakshmi</span><br><span class="ds-row__meta">41 din · 2 reminders</span></span><span class="ds-row__right"><span class="ds-row__bal num" style="color:var(--red-700)">₹1,200</span><br><span class="ds-age" data-age="late">41 din</span></span></button>
+          <button class="ds-row" style="border-bottom:none"><span class="ds-row__avatar">G</span><span class="ds-row__main"><span class="ds-row__name">Ganesh</span><br><span class="ds-row__meta">clear · advance ₹50</span></span><span class="ds-row__right"><span class="ds-chip ds-chip--credit">Settled</span></span></button>
+        </div>
+      </div>
+      <div class="item">
+        <span class="tag">chips</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;max-width:320px">
+          <span class="ds-chip">Udhaar</span>
+          <span class="ds-chip ds-chip--credit">Jama · ₹50</span>
+          <span class="ds-chip ds-chip--due">18 din</span>
+          <span class="ds-chip ds-chip--overdue">41 din overdue</span>
+          <span class="ds-chip ds-chip--dispute">Disputed</span>
+        </div>
+        <span class="tag" style="margin-top:8px">bottom bar</span>
+        <div class="ds-bar" style="width:360px;position:static;border:1px solid var(--line);border-radius:var(--radius-lg)">
+          <button aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8v10H3z"/></svg>Home</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5"/></svg>Log</button>
+          <div class="ds-bar__mic"><button class="ds-mic" aria-label="Speak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg></button></div>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12Z"/></svg>Ask</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.5L5 11a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h5l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.5-2-1.5a7 7 0 0 0 .1-1Z"/></svg>More</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- sheet, banners, toast -->
+  <section>
+    <h2>Bottom sheet, banners, toast</h2>
+    <p class="why">Sheets for one decision at a time. Banners are inline and persistent (offline, disputed); toasts are
+      transient and always carry Undo when something was written.</p>
+    <div class="rack">
+      <div class="panel" style="width:340px;background:var(--bg)">
+        <div class="ds-toast" style="position:static;transform:none;animation:none">Entry saved <button>Undo</button></div>
+        <div style="display:grid;gap:10px;margin-top:16px">
+          <div class="ds-banner ds-banner--info"><b>✓</b><span>Saved: Ramesh ₹340. Baaki ₹980.</span></div>
+          <div class="ds-banner ds-banner--offline"><b>⌁</b><span>Offline — phone par save ho raha hai. Net aane par backup.</span></div>
+          <div class="ds-banner ds-banner--warn"><b>!</b><span>Customer ka naam confirm karein.</span></div>
+          <div class="ds-banner ds-banner--danger"><b>!</b><span>41 din overdue · ₹1,200</span></div>
+        </div>
+      </div>
+      <div class="panel" style="width:340px;padding:0;overflow:hidden;background:var(--bg)">
+        <div class="ds-veil" style="position:static;background:#17231E22;padding-top:80px">
+          <div class="ds-sheet" style="animation:none">
+            <div class="ds-sheet__grab"></div>
+            <h3 style="margin-bottom:8px">Message bhejein?</h3>
+            <p class="small muted" style="margin-bottom:16px">“Namaskara Shanti, ₹2,500 baaki hai. — Khata Saathi Store”</p>
+            <div style="display:flex;gap:12px"><button class="ds-btn" style="flex:1">Cancel</button><button class="ds-btn ds-btn--primary" style="flex:1">Send</button></div>
+            <p class="tiny faint" style="margin-top:12px">Reply STOP to opt out.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- loading / empty / large -->
+  <section>
+    <h2>Loading, empty, large-text mode</h2>
+    <p class="why">Skeletons preserve the layout so the screen does not jump. Empty states always offer the one action
+      that fills them. Large-text mode raises type and tap targets ~25% without re-laying out.</p>
+    <div class="rack">
+      <div class="panel" style="width:300px">
+        <span class="tag">loading</span>
+        <div style="display:grid;gap:10px;margin-top:10px">
+          <div class="ds-skeleton" style="width:50%"></div>
+          <div class="ds-skeleton" style="height:56px"></div>
+          <div class="ds-skeleton" style="width:80%"></div>
+          <div class="ds-skeleton" style="width:65%"></div>
+        </div>
+      </div>
+      <div class="panel" style="width:300px">
+        <div class="ds-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h13l3 3v13H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+          <h3>Abhi koi udhaar nahi</h3>
+          <p class="small">Mic dabayein aur bolein:<br>“Ramesh ka teen sau udhaar”</p>
+        </div>
+      </div>
+      <div class="panel" style="width:300px" data-large>
+        <span class="tag">large text</span>
+        <div class="num num--xl" style="margin-top:8px">₹2,500</div>
+        <div class="small">Shanti · 18 din</div>
+        <button class="ds-btn ds-btn--primary ds-btn--block" style="margin-top:12px">Udhaar likho</button>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

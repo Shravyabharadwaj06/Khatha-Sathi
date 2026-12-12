@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khatha-Sathi — 16 wireframes (Phase 2)</title>
+<style>
+  :root { --paper:#F4F1EA; --card:#fff; --ink:#1B1B1B; --mut:#6B6B6B; --line:#C9C4B8; --fill:#E2DED4; --fill2:#D3CEC2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+         font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+  header.top { padding: 32px 24px 8px; max-width: 1180px; margin: 0 auto; }
+  header.top h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  header.top p { margin: 0; color: var(--mut); max-width: 70ch; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0 0; }
+  .legend span { border:1px dashed var(--line); border-radius:999px; padding:2px 10px; font-size:12px; color:var(--mut); }
+  .grid { max-width:1180px; margin: 8px auto 64px; padding: 0 24px;
+          display:grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap:28px 24px; }
+  figure { margin:0; }
+  figcaption { margin-top:10px; }
+  .no { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); }
+  figcaption h2 { font-size:15px; margin:2px 0 3px; }
+  figcaption p { margin:0; font-size:12.5px; color:var(--mut); }
+  .states { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+  .states b { font-weight:600; font-size:10.5px; color:#3B3B3B; background:var(--fill); border-radius:4px; padding:1px 5px; }
+
+  /* ---- phone ---- */
+  .phone { width:100%; max-width:272px; aspect-ratio: 9/17.5; background:var(--card);
+           border:2px solid #2A2A2A; border-radius:26px; padding:10px;
+           display:flex; flex-direction:column; gap:6px; overflow:hidden; }
+  .ph-head { display:flex; align-items:center; gap:6px; }
+  .ph-back { width:16px; height:16px; border-radius:50%; background:var(--fill2); }
+  .ph-title { height:12px; background:var(--fill2); border-radius:3px; flex:1; }
+  .ph-title.short { flex:0 0 45%; }
+  .ph-block { background:var(--fill); border-radius:8px; }
+  .ph-block.dark { background:var(--fill2); }
+  .ph-line { height:7px; background:var(--fill); border-radius:4px; }
+  .ph-line.s { width:55%; }
+  .ph-line.xs { width:32%; }
+  .ph-row { display:flex; align-items:center; gap:8px; }
+  .ph-av { width:26px; height:26px; border-radius:50%; background:var(--fill2); flex:none; }
+  .ph-col { flex:1; display:flex; flex-direction:column; gap:4px; }
+  .ph-num { width:42px; height:12px; border-radius:3px; background:var(--fill2); }
+  .ph-btn { height:34px; border-radius:999px; background:var(--fill2); }
+  .ph-btn.primary { background:#8E8A80; }
+  .ph-btn.small { height:24px; flex:1; }
+  .ph-nav { margin-top:auto; display:flex; justify-content:space-around; align-items:center;
+            border-top:1px dashed var(--line); padding-top:6px; }
+  .ph-nav i { width:18px; height:18px; border-radius:4px; background:var(--fill); display:block; }
+  .ph-nav i.on { background:var(--fill2); }
+  .ph-fab { width:34px; height:34px; border-radius:50%; background:#8E8A80; margin-top:-14px; }
+  .ph-label { font-size:9.5px; line-height:1; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; }
+  .ph-mic { width:58px; height:58px; border-radius:50%; background:#8E8A80; margin:0 auto;
+            box-shadow:0 0 0 8px var(--fill); }
+  .ph-center { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; flex:1; text-align:center; }
+  .ph-wave { display:flex; gap:3px; align-items:center; height:26px; }
+  .ph-wave i { width:3px; background:var(--fill2); border-radius:2px; height:10px; }
+  .ph-wave i:nth-child(2n) { height:20px; } .ph-wave i:nth-child(3n) { height:14px; }
+  .ph-tag { font-size:9px; border:1px dashed var(--line); border-radius:999px; padding:0 6px; color:var(--mut); align-self:flex-start; }
+  .ph-sheet { margin-top:auto; border-top:2px solid var(--fill2); border-radius:14px 14px 0 0; background:#FBF9F4; padding:8px; display:flex; flex-direction:column; gap:6px; }
+  .ph-kv { display:flex; justify-content:space-between; gap:8px; }
+  .ph-kv .ph-line { width:30%; } .ph-kv .ph-num { width:25%; }
+  .ph-chip { height:14px; width:52px; border-radius:999px; background:var(--fill); }
+  .ph-timeline { display:flex; flex-direction:column; gap:10px; padding-left:12px; border-left:2px solid var(--fill); }
+  .ph-timeline > div { display:flex; flex-direction:column; gap:4px; }
+  .ph-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .ph-grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .ph-note { font-size:10px; color:var(--mut); border-top:1px dashed var(--line); padding-top:5px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Khatha-Sathi — 16 wireframes</h1>
+  <p>Phase 2, low fidelity on purpose: grey boxes stand for content, the only thing being judged is
+     <b>what is on the screen, in what order, and what the shopkeeper can say about it</b>.
+     Companion docs: <code>docs/08-design-system.md</code> (tokens &amp; components),
+     <code>design/prototype.html</code> (clickable core flow).</p>
+  <div class="legend">
+    <span>solid box = primary content</span>
+    <span>dashed = secondary / optional</span>
+    <span>dark = strongest emphasis</span>
+    <span>every screen also has empty · loading · error · offline · success (matrix in the design doc)</span>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- 01 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-center" style="gap:12px">
+        <div class="ph-block dark" style="width:52px;height:52px;border-radius:14px"></div>
+        <div class="ph-line" style="width:70%"></div>
+        <div class="ph-line xs" style="width:45%"></div>
+      </div>
+      <div class="ph-col" style="gap:6px">
+        <div class="ph-label">bhasha / language</div>
+        <div class="ph-grid3">
+          <div class="ph-btn small" style="background:#8E8A80"></div>
+          <div class="ph-btn small"></div>
+          <div class="ph-btn small"></div>
+        </div>
+        <div class="ph-row" style="gap:6px"><div class="ph-av" style="width:16px;height:16px;border-radius:3px"></div><div class="ph-line" style="flex:1"></div></div>
+        <div class="ph-btn primary"></div>
+        <div class="ph-note">Consent is a real sentence, not a checkbox buried at the bottom.</div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="no">01 · entry</div>
+      <h2>Onboarding</h2>
+      <p>Language first (Kannada / हिंदी / English), one consent sentence, one button. No account, no OTP, no tour.</p>
+      <div class="states"><b>default</b><b>language picked</b><b>consent declined</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 02 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-title"></div><div class="ph-av"></div></div>
+      <div class="ph-block dark" style="height:86px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px">
+        <div class="ph-line xs" style="background:#fff5;width:40%"></div>
+        <div class="ph-line" style="background:#fff8;width:62%;height:16px"></div>
+        <div class="ph-line xs" style="background:#fff4;width:50%"></div>
+      </div>
+      <div class="ph-grid2">
+        <div class="ph-btn"></div><div class="ph-btn"></div>
+      </div>
+      <div class="ph-label">baaki wale · 12</div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:60%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:50%"></div><div class="ph-chip"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:66%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-nav"><i class="on"></i><i></i><i class="ph-fab" style="width:26px;height:26px;border-radius:50%"></i><i></i><i></i></div>
+    </div>
+    <figcaption>
+      <div class="no">02 · home</div>
+      <h2>Home</h2>
+      <p>Total due is the page. Two actions (udhaar, jama), then the debtors ordered by money at risk. Mic sits in the bar, not floating.</p>
+      <div class="states"><b>empty (first day)</b><b>loading</b><b>offline</b><b>success toast</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 03 -->
+  <figure>
+    <div class="phone" style="background:#23231F">
+      <div class="ph-center" style="flex:1">
+        <div class="ph-tag" style="border-color:#555;color:#aaa">sun rahe hain · listening</div>
+        <div class="ph-wave" style="height:64px;margin:18px 0">
+          <i style="height:20px;background:#777"></i><i style="height:42px;background:#999"></i><i style="height:28px;background:#777"></i>
+          <i style="height:58px;background:#bbb"></i><i style="height:34px;background:#888"></i><i style="height:50px;background:#aaa"></i>
+          <i style="height:24px;background:#777"></i><i style="height:38px;background:#999"></i><i style="height:18px;background:#666"></i>
+        </div>
+        <div class="ph-line" style="background:#555;width:70%"></div>
+        <div class="ph-line" style="background:#444;width:48%"></div>
+        <div class="ph-mic" style="margin-top:22px;background:#B0793A;box-shadow:0 0 0 10px #ffffff14"></div>
+        <div class="ph-line xs" style="background:#555;width:40%;margin-top:10px"></div>
+      </div>
+      <div class="ph-btn" style="background:#3A3A34"></div>
+    </div>
+    <figcaption>
+      <div class="no">03 · voice overlay</div>
+      <h2>Listening</h2>
+      <p>Full-screen, one job. Live transcript in the speaker's own words, waveform as proof the mic works, big stop.</p>
+      <div class="states"><b>listening</b><b>thinking (3 dots)</b><b>no speech</b><b>mic denied</b><b>timeout</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 04 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-block" style="padding:8px;display:flex;flex-direction:column;gap:6px">
+        <div class="ph-label">suna</div>
+        <div class="ph-line" style="width:90%"></div>
+        <div class="ph-line s"></div>
+      </div>
+      <div class="ph-block" style="padding:10px;display:flex;flex-direction:column;gap:10px">
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-num"></div></div>
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-num"></div></div>
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-num"></div></div>
+        <div class="ph-block" style="height:22px;background:#EFE7D5;display:flex;align-items:center;padding:0 8px"><div class="ph-line xs" style="width:70%"></div></div>
+        <div class="ph-row"><div class="ph-btn small primary"></div><div class="ph-btn small"></div></div>
+      </div>
+      <div class="ph-note">Tap a row to edit. Nothing saves until the bottom-right button.</div>
+    </div>
+    <figcaption>
+      <div class="no">04 · confirmation</div>
+      <h2>Confirmation card</h2>
+      <p>What we heard, then name / amount / type / note as tappable rows. Guesses are flagged in amber and must be confirmed.</p>
+      <div class="states"><b>certain</b><b>needs confirm</b><b>two customers?</b><b>new customer</b><b>amount missing</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 05 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-title short"></div><div class="ph-av" style="border-radius:6px"></div></div>
+      <div class="ph-block" style="height:30px"></div>
+      <div class="ph-row" style="justify-content:space-between"><div class="ph-chip"></div><div class="ph-chip"></div><div class="ph-chip"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:55%"></div><div class="ph-label">31+ din</div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:48%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:62%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:44%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-nav"><i></i><i class="on"></i><i class="ph-fab" style="width:26px;height:26px;border-radius:50%"></i><i></i><i></i></div>
+    </div>
+    <figcaption>
+      <div class="no">05 · customers</div>
+      <h2>Customers</h2>
+      <p>Search by voice too. Sorted by money at risk; filter chips for "overdue" and "settled" instead of dropdowns.</p>
+      <div class="states"><b>list</b><b>searching</b><b>no results</b><b>empty</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 06 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-block dark" style="height:78px;padding:10px;display:flex;flex-direction:column;gap:6px;justify-content:center">
+        <div class="ph-line xs" style="background:#fff5;width:35%"></div>
+        <div class="ph-line" style="background:#fff8;width:55%;height:15px"></div>
+        <div class="ph-chip" style="background:#fff3"></div>
+      </div>
+      <div class="ph-grid3"><div class="ph-btn small"></div><div class="ph-btn small"></div><div class="ph-btn small"></div></div>
+      <div class="ph-row" style="border-bottom:1px dashed var(--line);padding-bottom:6px"><div class="ph-col"><div class="ph-line" style="width:70%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row" style="border-bottom:1px dashed var(--line);padding-bottom:6px"><div class="ph-col"><div class="ph-line" style="width:55%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-col"><div class="ph-line" style="width:62%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-btn" style="margin-top:auto"></div>
+    </div>
+    <figcaption>
+      <div class="no">06 · customer detail</div>
+      <h2>Customer detail</h2>
+      <p>Balance, then three verbs (udhaar / paid / correct), then the entries. Share statement at the bottom, one tap.</p>
+      <div class="states"><b>has balance</b><b>settled</b><b>advance (negative)</b><b>disputed</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 07 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-block" style="padding:10px;display:flex;flex-direction:column;gap:6px">
+        <div class="ph-label">entry · 12 dec · ₹340</div>
+        <div class="ph-line" style="width:80%"></div>
+      </div>
+      <div class="ph-timeline" style="margin-top:8px">
+        <div><div class="ph-line" style="width:70%"></div><div class="ph-line xs"></div></div>
+        <div><div class="ph-line" style="width:60%"></div><div class="ph-line xs"></div></div>
+        <div><div class="ph-line" style="width:75%"></div><div class="ph-line xs"></div></div>
+        <div><div class="ph-line" style="width:50%"></div><div class="ph-line xs"></div></div>
+      </div>
+      <div class="ph-note">Every change has a who, when, old → new. This is the trust artifact.</div>
+    </div>
+    <figcaption>
+      <div class="no">07 · audit trail</div>
+      <h2>Entry history</h2>
+      <p>Add → edit ₹340→₹440 → undo. Read-only, shareable as an image when a customer disputes.</p>
+      <div class="states"><b>no changes</b><b>edited</b><b>deleted</b><b>restored</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 08 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-title short"></div></div>
+      <div class="ph-center" style="flex:0 0 auto;padding:18px 0">
+        <div class="ph-label">poochho · ask</div>
+        <div class="ph-block dark" style="width:78%;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center">
+          <div class="ph-line" style="background:#fff7;width:60%"></div>
+        </div>
+      </div>
+      <div class="ph-row" style="justify-content:center"><div class="ph-chip"></div><div class="ph-chip"></div></div>
+      <div class="ph-block" style="padding:10px;display:flex;flex-direction:column;gap:8px;margin-top:10px">
+        <div class="ph-label">jawab · answer</div>
+        <div class="ph-line" style="width:85%"></div>
+        <div class="ph-line" style="width:60%"></div>
+        <div class="ph-row"><div class="ph-btn small"></div><div class="ph-btn small"></div></div>
+      </div>
+      <div class="ph-mic" style="margin-top:auto"></div>
+    </div>
+    <figcaption>
+      <div class="no">08 · ask</div>
+      <h2>Ask</h2>
+      <p>Balance questions get a spoken answer and a card. Suggested questions instead of an empty text box.</p>
+      <div class="states"><b>idle</b><b>thinking</b><b>answer</b><b>unknown customer</b><b>offline</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 09 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-row" style="justify-content:space-between"><div class="ph-label">aaj ka list · 6</div><div class="ph-chip"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:55%"></div><div class="ph-chip"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:48%"></div><div class="ph-chip"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:60%"></div><div class="ph-chip"></div></div><div class="ph-num"></div></div>
+      <div class="ph-sheet">
+        <div class="ph-label">message bhejein?</div>
+        <div class="ph-line" style="width:80%"></div>
+        <div class="ph-row"><div class="ph-btn small primary"></div><div class="ph-btn small"></div></div>
+        <div class="ph-note">Nothing sends without this tap.</div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="no">09 · reminders</div>
+      <h2>Reminders</h2>
+      <p>Today's overdue walk-list. Tapping a name opens an editable message sheet; send is always explicit.</p>
+      <div class="states"><b>nothing due</b><b>list</b><b>opted out</b><b>send failed</b><b>sent</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 10 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div style="display:flex;justify-content:center;padding:8px 0">
+        <div style="width:110px;height:110px;border-radius:50%;border:8px solid var(--fill);border-top-color:#8E8A80;border-right-color:#8E8A80"></div>
+      </div>
+      <div class="ph-line s" style="margin:0 auto"></div>
+      <div class="ph-block" style="padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-chip"></div></div>
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-chip"></div></div>
+        <div class="ph-kv"><div class="ph-line"></div><div class="ph-chip"></div></div>
+      </div>
+      <div class="ph-note">Label must say: "not a loan offer".</div>
+      <div class="ph-btn"></div>
+    </div>
+    <figcaption>
+      <div class="no">10 · credit check</div>
+      <h2>Credit readiness</h2>
+      <p>Score-ish ring, three plain factors (on-time payers, recovery rate, years), one disclaimer. No lender logo.</p>
+      <div class="states"><b>enough history</b><b>too little data</b><b>loading</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 11 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-row"><div class="ph-chip"></div><div class="ph-chip"></div><div class="ph-chip"></div></div>
+      <div class="ph-label">statements</div>
+      <div class="ph-row" style="border-bottom:1px dashed var(--line);padding-bottom:6px"><div class="ph-av" style="border-radius:6px"></div><div class="ph-col"><div class="ph-line" style="width:58%"></div><div class="ph-line xs"></div></div><div class="ph-chip"></div></div>
+      <div class="ph-row" style="border-bottom:1px dashed var(--line);padding-bottom:6px"><div class="ph-av" style="border-radius:6px"></div><div class="ph-col"><div class="ph-line" style="width:48%"></div><div class="ph-line xs"></div></div><div class="ph-chip"></div></div>
+      <div class="ph-row"><div class="ph-av" style="border-radius:6px"></div><div class="ph-col"><div class="ph-line" style="width:62%"></div><div class="ph-line xs"></div></div><div class="ph-chip"></div></div>
+      <div class="ph-btn" style="margin-top:auto"></div>
+    </div>
+    <figcaption>
+      <div class="no">11 · statements</div>
+      <h2>Statements</h2>
+      <p>Month picker, then who owes. Each row exports/shares one customer's statement — never "all data".</p>
+      <div class="states"><b>this month</b><b>older month</b><b>no entries</b><b>generating</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 12 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-block dark" style="height:64px;padding:10px;display:flex;flex-direction:column;justify-content:center;gap:5px">
+        <div class="ph-line xs" style="background:#fff5;width:40%"></div>
+        <div class="ph-line" style="background:#fff8;width:58%;height:14px"></div>
+      </div>
+      <div class="ph-label">suppliers · payables</div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:55%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-row"><div class="ph-av"></div><div class="ph-col"><div class="ph-line" style="width:48%"></div><div class="ph-line xs"></div></div><div class="ph-num"></div></div>
+      <div class="ph-block" style="height:26px;background:#EFE7D5;margin-top:8px"></div>
+      <div class="ph-note">Arrows point the other way: this is money the shop owes.</div>
+    </div>
+    <figcaption>
+      <div class="no">12 · supplier khata</div>
+      <h2>Supplier khata</h2>
+      <p>Same engine, inverted. Deliberately separated from customers so a supplier is never reminded like a debtor.</p>
+      <div class="states"><b>owed to supplier</b><b>settled</b><b>empty</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 13 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-row"><div class="ph-chip"></div><div class="ph-chip"></div><div class="ph-chip"></div></div>
+      <div class="ph-block dark" style="height:96px;display:flex;align-items:flex-end;gap:4px;padding:10px">
+        <div style="flex:1;height:30%;background:#fff3;border-radius:3px"></div>
+        <div style="flex:1;height:60%;background:#fff4;border-radius:3px"></div>
+        <div style="flex:1;height:45%;background:#fff3;border-radius:3px"></div>
+        <div style="flex:1;height:78%;background:#fff6;border-radius:3px"></div>
+        <div style="flex:1;height:52%;background:#fff3;border-radius:3px"></div>
+        <div style="flex:1;height:68%;background:#fff4;border-radius:3px"></div>
+      </div>
+      <div class="ph-kv"><div class="ph-line"></div><div class="ph-num"></div></div>
+      <div class="ph-kv"><div class="ph-line"></div><div class="ph-num"></div></div>
+      <div class="ph-btn" style="margin-top:auto"></div>
+    </div>
+    <figcaption>
+      <div class="no">13 · reports</div>
+      <h2>Reports</h2>
+      <p>Week / month toggle, one chart, two totals, export. No filters a shopkeeper wouldn't use.</p>
+      <div class="states"><b>week</b><b>month</b><b>no data</b><b>exporting</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 14 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-block" style="padding:14px;display:flex;flex-direction:column;gap:8px;align-items:center">
+        <div class="ph-block dark" style="width:44px;height:44px;border-radius:12px"></div>
+        <div class="ph-line" style="width:70%"></div>
+        <div class="ph-line xs"></div>
+        <div class="ph-grid3" style="width:100%;margin-top:6px">
+          <div class="ph-block" style="height:34px"></div><div class="ph-block" style="height:34px"></div><div class="ph-block" style="height:34px"></div>
+        </div>
+        <div style="width:88px;height:88px;background:repeating-linear-gradient(45deg,var(--fill2) 0 6px,var(--fill) 6px 12px);border-radius:8px;margin-top:6px"></div>
+        <div class="ph-line xs"></div>
+      </div>
+      <div class="ph-row" style="gap:6px"><div class="ph-btn small primary"></div><div class="ph-btn small"></div></div>
+    </div>
+    <figcaption>
+      <div class="no">14 · credit passport</div>
+      <h2>Credit passport</h2>
+      <p>A shareable one-page summary of the shop's repayment record, with QR. The shopkeeper decides who gets it.</p>
+      <div class="states"><b>ready</b><b>needs 3 months</b><b>sharing</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 15 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-center" style="flex:1;gap:10px">
+        <div class="ph-label">staff mode</div>
+        <div class="ph-av" style="width:46px;height:46px"></div>
+        <div class="ph-line" style="width:55%"></div>
+        <div class="ph-row" style="gap:6px">
+          <div class="ph-block" style="width:26px;height:34px"></div><div class="ph-block" style="width:26px;height:34px"></div>
+          <div class="ph-block" style="width:26px;height:34px"></div><div class="ph-block" style="width:26px;height:34px"></div>
+        </div>
+        <div class="ph-line xs" style="width:40%"></div>
+      </div>
+      <div class="ph-note">Restricted: delete, statements, settings. Every staff action is logged with the person's name.</div>
+    </div>
+    <figcaption>
+      <div class="no">15 · staff mode</div>
+      <h2>Staff mode</h2>
+      <p>PIN to unlock the shop, then staff can add and collect but not delete or export. Owner sees the log.</p>
+      <div class="states"><b>locked</b><b>wrong PIN</b><b>staff active</b><b>blocked action</b></div>
+    </figcaption>
+  </figure>
+
+  <!-- 16 -->
+  <figure>
+    <div class="phone">
+      <div class="ph-head"><div class="ph-back"></div><div class="ph-title short"></div></div>
+      <div class="ph-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)"><div class="ph-line" style="width:38%"></div><div class="ph-chip"></div></div>
+      <div class="ph-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)"><div class="ph-line" style="width:46%"></div><div class="ph-block" style="width:34px;height:18px;border-radius:999px"></div></div>
+      <div class="ph-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)"><div class="ph-line" style="width:30%"></div><div class="ph-chip"></div></div>
+      <div class="ph-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)"><div class="ph-line" style="width:52%"></div><div class="ph-chip"></div></div>
+      <div class="ph-row" style="justify-content:space-between;padding:6px 0"><div class="ph-line" style="width:34%"></div><div class="ph-chip"></div></div>
+      <div class="ph-note">Backup, privacy, reset — in that order, reset last and plain-spoken.</div>
+      <div class="ph-btn" style="margin-top:auto"></div>
+    </div>
+    <figcaption>
+      <div class="no">16 · settings</div>
+      <h2>Settings</h2>
+      <p>Language, big text, voice on/off, backup, privacy, staff mode, reset. Reset is last and asks twice.</p>
+      <div class="states"><b>default</b><b>big text on</b><b>backup running</b><b>reset confirm</b></div>
+    </figcaption>
+  </figure>
+
+</div>
+</body>
+</html>

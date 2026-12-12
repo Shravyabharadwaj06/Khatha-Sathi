@@ -12,6 +12,8 @@ answers *what we are building, for whom, and how we will judge it*.
 | [05-risks.md](05-risks.md) | Top risks, one mitigation each, owner and trigger. |
 | [06-keys-and-access.md](06-keys-and-access.md) | Gnani, LLM, WhatsApp/SMS, UPI — what to request, cost, free path, status. |
 | [07-branch-rules.md](07-branch-rules.md) | Trunk-based flow, naming, review and CI gates. |
+| [08-design-system.md](08-design-system.md) | Tokens, type, components, screen×state matrix, voice persona, large-text mode. |
+| [09-usability-test.md](09-usability-test.md) | 3-tester protocol, tasks, screen-naming gate, fix rules. |
 | [board.md](board.md) | The 15 phases as issues, with Phase 1's checklist. |
 
 ## Phase 1 status
@@ -31,6 +33,23 @@ Human-only work is tracked as `needs-human` issues on the board. Code/artifact w
 
 **Done when** the three `needs-human` rows above have evidence attached to their issues and
 `npm run testset:validate` passes on a fully recorded manifest.
+
+## Phase 2 status — UX research & design system
+
+| Item | Artifact | Status |
+|---|---|---|
+| 16 wireframes (brief listed 15, plus confirmation card) | [`design/wireframes.html`](../design/wireframes.html) | done |
+| Design tokens | [`design/tokens.css`](../design/tokens.css) + [08 §2](08-design-system.md#2-tokens) | done |
+| Components + every state | [`design/components.html`](../design/components.html) | done |
+| Screen × state matrix (16 × 7) | [08 §4](08-design-system.md#4-screens--states-matrix) | done |
+| Voice persona, sound cues | [08 §5](08-design-system.md#5-voice-persona) | done |
+| Large-font / low-literacy mode | [08 §6](08-design-system.md#6-large-font--low-literacy-mode), `Aa+` in the prototype | done |
+| Clickable core flow | [`design/prototype.html`](../design/prototype.html) | done |
+| Test with 3 non-technical people | [09-usability-test.md](09-usability-test.md) | **todo (human)** |
+| Kannada copy review of the persona lines | 08 §5 | **todo (human, native speaker)** |
+
+⚠ The dark theme in `src/theme.css` is superseded by these tokens. Migration happens per screen in
+Phase 3; the prototype is the reference, not `src/`.
 
 ## What this prototype is, honestly
 
