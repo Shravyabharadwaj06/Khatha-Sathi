@@ -11,17 +11,25 @@ export default function LockScreen({ lang }) {
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
 
-  const attempt = (value = pin) => {
-    if (value.length !== 4) return;
-    if (unlock(value)) {
-      feedback.success();
-      setError('');
-    } else {
-      feedback.error();
-      setError(t(lang, 'lock.wrong'));
-      setShake(true);
-      setPin('');
-      setTimeout(() => setShake(false), 380);
+  const [busy, setBusy] = useState(false);
+
+  const attempt = async (value = pin) => {
+    if (value.length !== 4 || busy) return;
+    setBusy(true);
+    try {
+      const ok = await unlock(value);
+      if (ok) {
+        feedback.success();
+        setError('');
+      } else {
+        feedback.error();
+        setError(t(lang, 'lock.wrong'));
+        setShake(true);
+        setPin('');
+        setTimeout(() => setShake(false), 380);
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -67,8 +75,8 @@ export default function LockScreen({ lang }) {
 
         {error ? <p className="form-error" role="alert">{error}</p> : null}
 
-        <button type="button" className="btn btn--primary btn--lg btn--full" onClick={() => attempt()} disabled={pin.length !== 4}>
-          <ShieldCheck size={20} /> {t(lang, 'lock.unlock')}
+        <button type="button" className="btn btn--primary btn--lg btn--full" onClick={() => attempt()} disabled={pin.length !== 4 || busy}>
+          <ShieldCheck size={20} /> {busy ? '...' : t(lang, 'lock.unlock')}
         </button>
         <button
           type="button"

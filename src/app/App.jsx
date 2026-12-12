@@ -5,7 +5,6 @@ import { t } from './lib/i18n.js';
 import { buildDraft, findCustomerByName } from './lib/draft.js';
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
-import { hashPin } from './lib/settings.js';
 import {
   createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases
 } from './lib/speech.js';
@@ -28,6 +27,7 @@ import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
 import BalanceSheet from './components/BalanceSheet.jsx';
 import ReadbackBar from './components/ReadbackBar.jsx';
+import PinGate from './components/PinGate.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Toast from './components/Toast.jsx';
 
@@ -57,7 +57,7 @@ function draftFromPayload(payload, customers) {
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, append, addCustomer, notify, toast } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -75,6 +75,7 @@ export default function App() {
   flowRef.current = flow;
 
   const [readback, setReadback] = useState(null);
+  const [pinGate, setPinGate] = useState(null);
   const readbackRef = useRef({ data: null, timer: null, rec: null, seq: 0 });
   const lastReadbackRef = useRef(null);
   const clarifyCtxRef = useRef(null);
@@ -186,19 +187,17 @@ export default function App() {
     showBalanceCustomer(parsed, language);
   };
 
-  const requireSensitivePin = (language = lang) => {
-    if (!settings?.pinHash) return true;
-    const entered = window.prompt(t(language, 'lock.enter'));
-    if (entered == null) return false;
-    const ok = app.unlock ? (hashPin(entered) === settings.pinHash) : true;
-    // verify against settings hash directly
-    if (!ok) { notify(t(language, 'lock.wrong'), 'error'); feedback.error(); }
-    return ok;
+  const commitDraft = (draft, { language = lang } = {}) => {
+    // Sensitive action (write-off) is gated by the PIN; PinGate also accepts a spoken PIN.
+    if (draft.type === 'writeoff' && settings?.pinHash) {
+      setPinGate({ language, draft });
+      return;
+    }
+    performCommit(draft, { language });
   };
 
-  const commitDraft = (draft, { language = lang } = {}) => {
+  const performCommit = (draft, { language = lang } = {}) => {
     try {
-      if (draft.type === 'writeoff' && !requireSensitivePin(language)) return;
       let customerId = draft.customer?.id || null;
       let customerName = draft.customer?.name || '';
       if (!customerId && customerName) {
@@ -472,7 +471,7 @@ export default function App() {
     const aliasMatch = raw.match(/^(?:alias|nickname|upnaam|ಉಪನಾಮ)\s+(.+?)\s+(?:as|to|ko|ಗೆ)\s+(.+)$/i);
     if (aliasMatch) {
       const targetName = aliasMatch[1].trim();
-      const alias = aliasMatch[2].trim().replace(/[.。!?]+$/, '');
+      const alias = aliasMatch[2].trim().replace(/[.।!?]+$/, '');
       const target = findCustomerByName(targetName, customers);
       if (target && alias) {
         try {
@@ -486,6 +485,7 @@ export default function App() {
         } catch { return false; }
       }
     }
+
     return false;
   };
 
@@ -761,6 +761,24 @@ export default function App() {
     );
   }
 
+  if (!ready && locked) {
+    // Ledger is encrypted at rest: nothing readable until the PIN unlocks it.
+    return (
+      <>
+        <LockScreen lang={lang} />
+        <Toast toast={toast} />
+      </>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="app app--boot" aria-busy="true">
+        <div className="lock-card"><div className="brand-mark"><span className="brand-mark__dot" /> {t(lang, 'app.name')}</div></div>
+      </div>
+    );
+  }
+
   if (locked) {
     return (
       <>
@@ -828,6 +846,20 @@ export default function App() {
           onOpenCustomer={(customer) => {
             closeFlow();
             navigate(`/customers/${encodeURIComponent(customer.id)}`);
+          }}
+        />
+      ) : null}
+
+      {pinGate ? (
+        <PinGate
+          lang={pinGate.language}
+          pinHash={settings.pinHash}
+          title={t(pinGate.language, 'pin.sensitive')}
+          onClose={() => setPinGate(null)}
+          onSuccess={() => {
+            const { language, draft } = pinGate;
+            setPinGate(null);
+            performCommit(draft, { language });
           }}
         />
       ) : null}

@@ -5,6 +5,7 @@ import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
 import { hashPin, isPinSet } from '../lib/settings.js';
 import { encryptJson, decryptJson } from '../lib/crypto.js';
+import { saveLedgerSnapshot, clearLedgerStorage } from '../lib/secureStore.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import Button from '../components/Button.jsx';
 import { navigate } from '../lib/router.js';
@@ -18,20 +19,20 @@ function download(filename, content, type) {
 }
 
 export default function Settings({ lang }) {
-  const { settings, updateSettings, setLanguage, exportJSON, notify, demo, ledger } = useApp();
+  const { settings, updateSettings, setLanguage, exportJSON, notify, demo, ledger, setPinCode } = useApp();
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
   const [hotWord, setHotWord] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const fileRef = useRef(null);
 
-  const savePin = () => {
+  const savePin = async () => {
     if (!/^\d{4}$/.test(pin) || pin !== pin2) {
       notify(t(lang, 'settings.pinMismatch'), 'error');
       feedback.error();
       return;
     }
-    updateSettings({ pinHash: hashPin(pin) });
+    await setPinCode(pin);
     setPin(''); setPin2('');
     feedback.success();
     notify(t(lang, 'settings.pinSaved'), 'ok');
@@ -80,8 +81,8 @@ export default function Settings({ lang }) {
         data = await decryptJson(payload, pass);
       }
       if (!data || !Array.isArray(data.events)) throw new Error('BAD_BACKUP');
-      // Restore by replacing local ledger storage and reloading.
-      localStorage.setItem('ks-ledger-v1', JSON.stringify(data));
+      await clearLedgerStorage();
+      await saveLedgerSnapshot(data, { pin: null });
       notify(t(lang, 'settings.restored'), 'ok');
       feedback.success();
       window.setTimeout(() => window.location.reload(), 400);

@@ -358,6 +358,11 @@ const en = {
   'lock.unlock': 'Unlock',
   'lock.forgot': 'Forgot PIN?',
   'lock.forgotConfirm': 'A forgotten PIN can only be fixed by resetting this phone. Erase the khata and start again?',
+  'pin.sensitive': 'Enter PIN to continue',
+  'pin.voice': 'Say PIN',
+  'pin.listening': 'Listening… say the PIN',
+  'pin.voiceHint': 'Say the 4-digit PIN clearly',
+
 
   'toast.recorded': 'Recorded',
   'toast.undone': 'Undone',
@@ -703,6 +708,11 @@ const hi = {
   'lock.unlock': 'खोलें',
   'lock.forgot': 'PIN भूल गए?',
   'lock.forgotConfirm': 'भूला हुआ PIN सिर्फ फोन रीसेट करके ठीक होगा। खाता मिटाकर फिर शुरू करें?',
+  'pin.sensitive': 'जारी रखने के लिए PIN डालें',
+  'pin.voice': 'PIN बोलें',
+  'pin.listening': 'सुन रहा हूँ… PIN बोलें',
+  'pin.voiceHint': 'चार अंकों का PIN स्पष्ट बोलें',
+
   'toast.recorded': 'लिख दिया',
   'toast.undone': 'हटा दिया',
   'toast.customerAdded': 'ग्राहक जुड़ गया',
@@ -1047,6 +1057,11 @@ const kn = {
   'lock.unlock': 'ತೆರೆಯಿರಿ',
   'lock.forgot': 'PIN ಮರೆತಿದ್ದೀರಾ?',
   'lock.forgotConfirm': 'ಮರೆತ PIN ಅನ್ನು ಫೋನ್ ರೀಸೆಟ್ ಮಾಡಿಯೇ ಸರಿಪಡಿಸಬೇಕು. ಖಾತೆ ಅಳಿಸಿ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸುವುದೇ?',
+  'pin.sensitive': 'ಮುಂದುವರಿಯಲು PIN ಹಾಕಿ',
+  'pin.voice': 'PIN ಹೇಳಿ',
+  'pin.listening': 'ಕೇಳುತ್ತಿದ್ದೇನೆ… PIN ಹೇಳಿ',
+  'pin.voiceHint': '4 ಅಂಕಿಗಳ PIN ಸ್ಪಷ್ಟವಾಗಿ ಹೇಳಿ',
+
   'toast.recorded': 'ಬರೆಯಲಾಗಿದೆ',
   'toast.undone': 'ರದ್ದಾಗಿದೆ',
   'toast.customerAdded': 'ಗ್ರಾಹಕ ಸೇರಿಸಲಾಗಿದೆ',

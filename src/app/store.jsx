@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createLedger, createLocalLedger, DEFAULT_SHOP, STORAGE_KEY } from '../ledger/api.js';
+import { createLedger, DEFAULT_SHOP, STORAGE_KEY } from '../ledger/api.js';
 import { buildSeed } from '../ledger/seed.js';
-import { loadSettings, saveSettings, resetSettings, isPinSet, verifyPin, DEFAULT_SETTINGS } from './lib/settings.js';
+import { loadSettings, saveSettings, resetSettings, isPinSet, verifyPin, hashPin, DEFAULT_SETTINGS } from './lib/settings.js';
 import { mergeCustomerRows } from './lib/format.js';
+import { clearLedgerStorage, getLedgerMeta, loadLedgerSnapshot, saveLedgerSnapshot } from './lib/secureStore.js';
 
 const AppContext = createContext(null);
 
@@ -22,19 +23,39 @@ function emptySeed(shopName) {
   };
 }
 
-function buildLedger(settings, demo) {
-  if (demo) {
-    const seed = buildSeed();
-    const ledger = createLedger({
-      shop: { ...seed.shop, name: 'Khatha-Sathi Demo Store' },
-      customers: seed.customers,
-      suppliers: seed.suppliers,
-      events: seed.events,
-      supplierEvents: seed.supplierEvents
-    });
-    return ledger;
+function makeLedger(initial, settings) {
+  const seed = initial || emptySeed(settings?.shopName);
+  const ledger = createLedger({
+    shop: seed.shop,
+    customers: seed.customers,
+    suppliers: seed.suppliers,
+    events: seed.events,
+    supplierEvents: seed.supplierEvents
+  });
+  if (settings?.shopName && ledger.shop.name !== settings.shopName) {
+    try { ledger.updateShop({ name: settings.shopName, language: settings.language }); } catch { /* keep default */ }
   }
-  return createLocalLedger({ seed: () => emptySeed(settings.shopName) });
+  return ledger;
+}
+
+function buildDemoLedger() {
+  const seed = buildSeed();
+  return createLedger({
+    shop: { ...seed.shop, name: 'Khatha-Sathi Demo Store' },
+    customers: seed.customers,
+    suppliers: seed.suppliers,
+    events: seed.events,
+    supplierEvents: seed.supplierEvents
+  });
+}
+
+function loadSyncPlain() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return Array.isArray(data?.events) ? data : null;
+  } catch { return null; }
 }
 
 export function AppProvider({ children }) {
@@ -45,26 +66,100 @@ export function AppProvider({ children }) {
       : loadSettings()
   );
 
+  const [ledger, setLedger] = useState(null);
   const ledgerRef = useRef(null);
-  if (!ledgerRef.current) {
-    ledgerRef.current = buildLedger(settings, demo);
-    if (!demo && settings.shopName && ledgerRef.current.shop.name !== settings.shopName) {
-      try { ledgerRef.current.updateShop({ name: settings.shopName, language: settings.language }); } catch { /* keep default */ }
-    }
-  }
-  const ledger = ledgerRef.current;
-
+  const [ready, setReady] = useState(false);
   const [version, setVersion] = useState(0);
   const [locked, setLocked] = useState(() => !demo && isPinSet(settings));
+  const [needsPin, setNeedsPin] = useState(() => !demo && isPinSet(settings));
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const pinRef = useRef(null); // in-memory only
 
+  // Boot: load ledger (encrypted or plain)
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (demo) {
+        const l = buildDemoLedger();
+        if (cancelled) return;
+        ledgerRef.current = l;
+        setLedger(l);
+        setLocked(false);
+        setNeedsPin(false);
+        setReady(true);
+        return;
+      }
+
+      // If there is an encrypted ledger, wait for PIN unlock.
+      let encrypted = false;
+      try {
+        const meta = await getLedgerMeta();
+        encrypted = Boolean(meta?.encrypted);
+      } catch { /* ignore */ }
+
+      if (encrypted || isPinSet(settings)) {
+        // Check if encrypted blob actually exists
+        try {
+          const loaded = await loadLedgerSnapshot({ pin: null });
+          if (loaded?.encrypted) {
+            // encrypted but no pin provided
+            if (!cancelled) { setNeedsPin(true); setLocked(true); setReady(true); }
+            return;
+          }
+          // plain snapshot exists but PIN is set -> load plain (migration case), will encrypt on next save after unlock
+          if (loaded?.data) {
+            if (!cancelled) { setNeedsPin(true); setLocked(true); setReady(true); }
+            return;
+          }
+        } catch (err) {
+          if (err?.message === 'PIN_REQUIRED') {
+            if (!cancelled) { setNeedsPin(true); setLocked(true); setReady(true); }
+            return;
+          }
+        }
+        // PIN set but no data at all
+        if (!cancelled) { setNeedsPin(true); setLocked(isPinSet(settings)); setReady(true); }
+        // If no encrypted blob and PIN is set but we have plain data, still require unlock.
+        return;
+      }
+
+      // No PIN/encryption: load plain
+      try {
+        const loaded = await loadLedgerSnapshot({});
+        const data = loaded?.data || loadSyncPlain() || emptySeed(settings.shopName);
+        const l = makeLedger(data, settings);
+        if (cancelled) return;
+        ledgerRef.current = l;
+        setLedger(l);
+        // Migrate legacy localStorage to IDB
+        saveLedgerSnapshot(l.exportJSON(), {}).catch(() => {});
+      } catch {
+        const l = makeLedger(emptySeed(settings.shopName), settings);
+        if (cancelled) return;
+        ledgerRef.current = l;
+        setLedger(l);
+      }
+      if (!cancelled) { setLocked(false); setNeedsPin(false); setReady(true); }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo]);
+
+  // Subscribe/persist
+  useEffect(() => {
+    if (!ledger) return;
     const unsubscribe = ledger.subscribe((payload) => {
-      if (payload?.kind !== 'noop') setVersion((v) => v + 1);
+      if (payload?.kind !== 'noop') {
+        setVersion((v) => v + 1);
+        if (!demo) {
+          const pin = pinRef.current;
+          saveLedgerSnapshot(ledger.exportJSON(), { pin: pin || null }).catch(() => {});
+        }
+      }
     });
     return unsubscribe;
-  }, [ledger]);
+  }, [ledger, demo]);
 
   useEffect(() => {
     if (!demo) saveSettings(settings);
@@ -82,66 +177,113 @@ export function AppProvider({ children }) {
   }, []);
 
   const updateSettings = useCallback((patch) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      // When a new PIN is set and ledger is loaded, re-persist encrypted.
+      if (patch.pinHash && !prev.pinHash && ledgerRef.current && pinRef.current) {
+        // pinRef already holds current pin
+      }
+      return next;
+    });
   }, []);
 
   const setLanguage = useCallback((language) => {
     setSettings((prev) => ({ ...prev, language }));
-    try { ledger.updateShop({ language }); } catch { /* metadata only */ }
-  }, [ledger]);
+    try { ledgerRef.current?.updateShop({ language }); } catch { /* metadata only */ }
+  }, []);
 
-  const completeOnboarding = useCallback((patch) => {
-    setSettings((prev) => ({ ...prev, ...patch, onboarded: true, tutorialDone: true }));
-    if (patch?.shopName) {
-      try { ledger.updateShop({ name: patch.shopName, language: patch.language }); } catch { /* keep default */ }
+  const completeOnboarding = useCallback(async (patch) => {
+    const pin = patch?.pin || null;
+    const safePatch = { ...patch };
+    delete safePatch.pin; // never persist raw PIN
+    const next = { ...settings, ...safePatch, onboarded: true, tutorialDone: true };
+    setSettings(next);
+    if (pin) pinRef.current = pin;
+    if (!ledgerRef.current) {
+      const loaded = await loadLedgerSnapshot({ pin: pin || undefined }).catch(() => ({ data: null }));
+      const l = makeLedger(loaded?.data || emptySeed(next.shopName), next);
+      ledgerRef.current = l;
+      setLedger(l);
+      await saveLedgerSnapshot(l.exportJSON(), { pin: pin || null }).catch(() => {});
+    } else if (next?.shopName) {
+      try { ledgerRef.current.updateShop({ name: next.shopName, language: next.language }); } catch { /* keep default */ }
+      if (!demo) await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin: pinRef.current || null }).catch(() => {});
     }
     setLocked(false);
-  }, [ledger]);
+    setNeedsPin(Boolean(next.pinHash));
+  }, [settings, demo]);
 
-  /* ---- derived data, recomputed from the event log on every change ---- */
-  const balances = useMemo(() => ledger.getBalances(), [ledger, version]);
-  const allProfiles = useMemo(() => ledger.getCustomers(), [ledger, version]);
+  /* ---- derived data ---- */
+  const balances = useMemo(() => (ledger ? ledger.getBalances() : []), [ledger, version]);
+  const allProfiles = useMemo(() => (ledger ? ledger.getCustomers() : []), [ledger, version]);
   const customers = useMemo(
     () => mergeCustomerRows(allProfiles.filter((c) => !c.mergedInto), balances),
     [allProfiles, balances]
   );
-  const totals = useMemo(() => ledger.getTotals(), [ledger, version]);
-  const ageing = useMemo(() => ledger.getAgeing(), [ledger, version]);
-  const events = useMemo(() => ledger.getEvents(), [ledger, version]);
+  const totals = useMemo(() => (ledger ? ledger.getTotals() : { outstanding: 0, advances: 0, net: 0, debtors: 0, customers: 0 }), [ledger, version]);
+  const ageing = useMemo(() => (ledger ? ledger.getAgeing() : {}), [ledger, version]);
+  const events = useMemo(() => (ledger ? ledger.getEvents() : []), [ledger, version]);
   const profileById = useMemo(() => new Map(allProfiles.map((c) => [c.id, c])), [allProfiles]);
 
   /* ---- writes ---- */
-  const append = useCallback((type, data, opts) => {
-    const event = ledger.append(type, data, opts);
-    return event;
-  }, [ledger]);
+  const append = useCallback((type, data, opts) => ledgerRef.current.append(type, data, opts), []);
+  const undo = useCallback((eventId, reason = 'Undo from the app') => ledgerRef.current.append('undo', { targetId: eventId, reason }), []);
+  const addCustomer = useCallback((payload) => ledgerRef.current.addCustomer(payload), []);
+  const updateCustomer = useCallback((id, patch) => ledgerRef.current.updateCustomer(id, patch), []);
+  const mergeCustomers = useCallback((payload) => ledgerRef.current.mergeCustomers(payload), []);
+  const verify = useCallback(() => (ledgerRef.current ? ledgerRef.current.verify() : { ok: true, shop: { checked: 0 }, suppliers: { checked: 0 } }), []);
+  const exportJSON = useCallback(() => (ledgerRef.current ? ledgerRef.current.exportJSON() : emptySeed(settings.shopName)), [settings.shopName]);
+  const toCSV = useCallback(() => (ledgerRef.current ? ledgerRef.current.toCSV() : ''), []);
 
-  const undo = useCallback((eventId, reason = 'Undo from the app') => {
-    const event = ledger.append('undo', { targetId: eventId, reason });
-    return event;
-  }, [ledger]);
-
-  const addCustomer = useCallback((payload) => ledger.addCustomer(payload), [ledger]);
-  const updateCustomer = useCallback((id, patch) => ledger.updateCustomer(id, patch), [ledger]);
-  const mergeCustomers = useCallback((payload) => ledger.mergeCustomers(payload), [ledger]);
-
-  const verify = useCallback(() => ledger.verify(), [ledger]);
-
-  const exportJSON = useCallback(() => ledger.exportJSON(), [ledger]);
-  const toCSV = useCallback(() => ledger.toCSV(), [ledger]);
-
-  const unlock = useCallback((pin) => {
-    if (verifyPin(pin, settings)) {
+  const unlock = useCallback(async (pin) => {
+    if (!verifyPin(pin, settings)) return false;
+    pinRef.current = pin;
+    try {
+      if (!ledgerRef.current) {
+        const loaded = await loadLedgerSnapshot({ pin });
+        const data = loaded?.data || loadSyncPlain() || emptySeed(settings.shopName);
+        const l = makeLedger(data, settings);
+        ledgerRef.current = l;
+        setLedger(l);
+        // If we loaded plain but PIN is now set, migrate to encrypted.
+        await saveLedgerSnapshot(l.exportJSON(), { pin }).catch(() => {});
+      } else {
+        // ledger already in memory; just ensure encrypted persistence is active
+        await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+      }
       setLocked(false);
+      setNeedsPin(true);
       return true;
+    } catch {
+      pinRef.current = null;
+      return false;
     }
-    return false;
   }, [settings]);
 
-  const lockNow = useCallback(() => { if (isPinSet(settings)) setLocked(true); }, [settings]);
+  const setPinCode = useCallback(async (pin) => {
+    const pinHash = hashPin(pin);
+    pinRef.current = pin;
+    setSettings((prev) => ({ ...prev, pinHash }));
+    if (ledgerRef.current) {
+      await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+    }
+    setNeedsPin(true);
+    return true;
+  }, []);
 
-  const resetAll = useCallback(() => {
+  const lockNow = useCallback(() => {
+    if (isPinSet(settings)) {
+      setLocked(true);
+      // Drop in-memory ledger when locked so a wrong PIN cannot reveal readable data.
+      ledgerRef.current = null;
+      setLedger(null);
+      setVersion((v) => v + 1);
+    }
+  }, [settings]);
+
+  const resetAll = useCallback(async () => {
     try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    await clearLedgerStorage().catch(() => {});
     resetSettings();
     window.location.hash = '';
     window.location.reload();
@@ -150,6 +292,7 @@ export function AppProvider({ children }) {
   const value = {
     demo,
     ledger,
+    ready,
     settings,
     version,
     locked,
@@ -174,6 +317,7 @@ export function AppProvider({ children }) {
     toCSV,
     unlock,
     lockNow,
+    setPinCode,
     resetAll
   };
 
