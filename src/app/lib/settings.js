@@ -13,7 +13,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   onboarded: false,
   tutorialDone: false,
   micGranted: false,
-  largeText: false
+  largeText: false,
+  hotWords: [],
+  consentLog: []
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';

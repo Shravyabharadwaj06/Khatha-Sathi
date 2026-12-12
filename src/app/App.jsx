@@ -5,6 +5,7 @@ import { t } from './lib/i18n.js';
 import { buildDraft, findCustomerByName } from './lib/draft.js';
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
+import { hashPin } from './lib/settings.js';
 import {
   createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases
 } from './lib/speech.js';
@@ -21,6 +22,7 @@ import Customers from './screens/Customers.jsx';
 import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
+import SettingsScreen from './screens/Settings.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -58,6 +60,15 @@ export default function App() {
   const { settings, customers, locked, append, addCustomer, notify, toast } = app;
   const route = useRoute();
   const lang = settings.language;
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
 
   const [flow, setFlow] = useState(IDLE);
   const flowRef = useRef(IDLE);
@@ -175,8 +186,19 @@ export default function App() {
     showBalanceCustomer(parsed, language);
   };
 
+  const requireSensitivePin = (language = lang) => {
+    if (!settings?.pinHash) return true;
+    const entered = window.prompt(t(language, 'lock.enter'));
+    if (entered == null) return false;
+    const ok = app.unlock ? (hashPin(entered) === settings.pinHash) : true;
+    // verify against settings hash directly
+    if (!ok) { notify(t(language, 'lock.wrong'), 'error'); feedback.error(); }
+    return ok;
+  };
+
   const commitDraft = (draft, { language = lang } = {}) => {
     try {
+      if (draft.type === 'writeoff' && !requireSensitivePin(language)) return;
       let customerId = draft.customer?.id || null;
       let customerName = draft.customer?.name || '';
       if (!customerId && customerName) {
@@ -654,6 +676,7 @@ export default function App() {
       if (customer.name) hotwords.push(customer.name);
       for (const alias of customer.aliases || []) if (alias) hotwords.push(alias);
     }
+    for (const w of settings.hotWords || []) if (w) hotwords.push(w);
     const recognizer = createRecognizer({
       lang: language,
       hotwords,
@@ -749,6 +772,7 @@ export default function App() {
 
   return (
     <div className="app">
+      {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
       <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
@@ -764,6 +788,7 @@ export default function App() {
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
+        {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
       </main>
 
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />

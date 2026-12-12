@@ -9,6 +9,7 @@ import { feedback } from '../lib/feedback.js';
 import { speakText } from '../lib/speech.js';
 import { navigate } from '../lib/router.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
+import { hashPin } from '../lib/settings.js';
 
 function download(filename, content, type) {
   try {
@@ -54,13 +55,23 @@ export default function Reports({ lang }) {
     speakText(parts.join(' '), lang).catch(() => {});
   };
 
+  const requirePin = () => {
+    if (!settings?.pinHash) return true;
+    const entered = window.prompt(t(lang, 'lock.enter'));
+    if (entered == null) return false;
+    if (hashPin(entered) !== settings.pinHash) { notify(t(lang, 'lock.wrong'), 'error'); feedback.error(); return false; }
+    return true;
+  };
+
   const csv = () => {
     feedback.tap();
+    if (!requirePin()) return;
     download('khatha-sathi.csv', toCSV(), 'text/csv;charset=utf-8');
     notify(t(lang, 'common.done'), 'ok');
   };
   const backup = () => {
     feedback.tap();
+    if (!requirePin()) return;
     download('khatha-sathi-backup.json', JSON.stringify(exportJSON(), null, 2), 'application/json');
     notify(t(lang, 'common.done'), 'ok');
   };
@@ -166,6 +177,11 @@ export default function Reports({ lang }) {
             <span />
           </button>
         </div>
+
+        <button type="button" className="setting-row setting-row--button" onClick={() => { feedback.tap(); navigate('/settings'); }}>
+          <span className="setting-row__icon"><ShieldCheck size={20} /></span>
+          <div className="setting-row__text"><strong>{t(lang, 'settings.title')}</strong></div>
+        </button>
 
         <button type="button" className="setting-row setting-row--button" onClick={() => { feedback.tap(); lockNow(); }}>
           <span className="setting-row__icon"><Lock size={20} /></span>
