@@ -36,8 +36,7 @@ export default function Reports({ lang }) {
   const buckets = [
     ['customers.age0', ageing.d0_7 || 0],
     ['customers.age8', ageing.d8_30 || 0],
-    ['customers.age31', ageing.d31_60 || 0],
-    ['customers.age60', ageing.d60p || 0]
+    ['customers.age30', (ageing.d31_60 || 0) + (ageing.d60p || 0)]
   ];
   const maxBucket = Math.max(1, ...buckets.map(([, value]) => value));
 
@@ -129,7 +128,7 @@ export default function Reports({ lang }) {
             <div key={key} className="ageing-bar">
               <span className="small muted">{t(lang, key)}</span>
               <span className="ageing-bar__track">
-                <span className={`ageing-bar__fill${key === 'customers.age31' || key === 'customers.age60' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
+                <span className={`ageing-bar__fill${key === 'customers.age30' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
               </span>
               <span className="small tabular">{rupees(value)}</span>
             </div>

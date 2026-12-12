@@ -486,6 +486,46 @@ export default function App() {
       }
     }
 
+    // Rename / edit customer by voice: "rename Ramesh to Ramesh Kumar", "Ramesh ka naam Ramesh Kumar karo"
+    const editMatch = raw.match(/^(?:rename|edit customer|change name)\s+(.+?)\s+(?:to|as|ko|ke|க்கு)\s+(.+)$/i) ||
+      raw.match(/^(.+?)\s+ka\s+naam\s+(.+?)\s+karo\s*$/i);
+    if (editMatch) {
+      const targetName = editMatch[1].trim();
+      const newName = editMatch[2].trim().replace(/[.।!?]+$/, '');
+      const target = findCustomerByName(targetName, customers);
+      if (target && newName) {
+        try {
+          app.updateCustomer(target.id, { name: newName });
+          feedback.success();
+          notify(t(language, 'customers.saved'), 'ok');
+          speakText(t(language, 'customers.saved'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(target.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
+
+    // Merge customer by voice: "merge Ramesh into Ramesh Kumar", "Ramesh ko Ramesh Kumar mein merge karo"
+    const mergeMatch = raw.match(/^(?:merge|combine|mix)\s+(.+?)\s+(?:into|in|ko|mein|men|ge|க்கு)\s+(.+)$/i) ||
+      raw.match(/^(.+?)\s+ko\s+(.+?)\s+mein\s+merge\s*karo\s*$/i);
+    if (mergeMatch) {
+      const fromName = mergeMatch[1].trim();
+      const intoName = mergeMatch[2].trim().replace(/[.।!?]+$/, '');
+      const from = findCustomerByName(fromName, customers);
+      const into = findCustomerByName(intoName, customers);
+      if (from && into && from.id !== into.id) {
+        try {
+          app.mergeCustomers({ fromId: from.id, intoId: into.id, reason: `Merged ${from.name} into ${into.name}` });
+          feedback.success();
+          notify(t(language, 'customers.merged'), 'ok');
+          speakText(t(language, 'customers.merged'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(into.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
     return false;
   };
 
