@@ -1,0 +1,298 @@
+// The internal API. Everything the UI (or a future server) needs, and nothing else.
+//
+//   const ledger = createLedger({ customers })
+//   ledger.append('credit', { customerId: 'c_ramesh', amount: 340, transcript: 'Ramesh ka 340 udhaar' })
+//   ledger.verify()          -> { ok, shop: {...}, suppliers: {...} }
+//   ledger.getBalances()     -> [{ customerId, balance, ageDays, buckets, ... }]
+//   ledger.getAuditTrail(id) -> original event + every correction/undo that points at it
+//
+// Append-only: existing events are frozen. Corrections and undos are new events that *reference*
+// the old one, so the original bytes (and therefore the hash chain) never change.
+
+import { makeEvent, LedgerError, TARGETABLE, TYPE_LABEL } from './events.js';
+import { seal, headOf, verifyChain, chainDigest, GENESIS, deepFreeze } from './chain.js';
+import { replay, customerView } from './derive.js';
+
+export { LedgerError, TYPE_LABEL };
+
+export const SUPPLIER_TYPES = ['purchase', 'payment', 'writeoff'];
+
+export const DEFAULT_SHOP = {
+  id: 'shop_demo',
+  name: 'Khatha-Sathi Store',
+  language: 'hi',
+  currency: 'INR',
+  createdAt: 0
+};
+
+const isAmount = (n) => Number.isInteger(n) && n > 0 && n <= 10_000_000;
+
+export function createLedger({
+  shop = DEFAULT_SHOP,
+  customers = [],
+  events = [],
+  suppliers = [],
+  supplierEvents = [],
+  actor = 'owner',
+  now = () => Date.now()
+} = {}) {
+  let log = [...events];
+  let supplierLog = [...supplierEvents];
+  let customerList = customers.map((c) => ({ ...c, aliases: [...(c.aliases || [])] }));
+  const subscribers = new Set();
+
+  const initial = verifyChain(log);
+  if (!initial.ok) {
+    throw new LedgerError('BAD_CHAIN', `Cannot load a broken event log: ${initial.reason} at seq ${initial.atSeq}`);
+  }
+  const initialSuppliers = verifyChain(supplierLog);
+  if (!initialSuppliers.ok) {
+    throw new LedgerError('BAD_CHAIN', `Cannot load a broken supplier log: ${initialSuppliers.reason} at seq ${initialSuppliers.atSeq}`);
+  }
+
+  const customerById = () => new Map(customerList.map((c) => [c.id, c]));
+
+  function assertCustomer(id, where) {
+    if (!customerById().has(id)) {
+      throw new LedgerError('NO_CUSTOMER', `${where}: unknown customer "${id}"`);
+    }
+  }
+
+  function assertTargetable(targetId, action) {
+    const target = log.find((e) => e.id === targetId);
+    if (!target) throw new LedgerError('TARGET_NOT_FOUND', `${action}: no event with id ${targetId}`);
+    if (!TARGETABLE.has(target.type)) {
+      throw new LedgerError('IMMUTABLE_TARGET', `${action}: a ${target.type} event cannot be the target of a ${action}`);
+    }
+    return target;
+  }
+
+  function append(type, data, opts = {}) {
+    const draft = makeEvent(type, data, { at: opts.at ?? now(), actor: opts.actor ?? actor });
+
+    if (draft.data.customerId) assertCustomer(draft.data.customerId, type);
+    if (type === 'correction' && draft.data.patch.customerId) assertCustomer(draft.data.patch.customerId, type);
+
+    if (type === 'correction' || type === 'undo') {
+      const target = assertTargetable(draft.data.targetId, type);
+      const state = replay(log, { asOf: draft.at });
+      if (type === 'undo') {
+        if (state.byId.get(target.id)?.voided) {
+          throw new LedgerError('ALREADY_UNDONE', `undo: event ${target.id} was already undone`);
+        }
+        // An undo must reverse exactly one event, so the target must still be a live effect.
+        if (target.type === 'credit' || target.type === 'payment' || target.type === 'writeoff') {
+          if (!state.byId.has(target.id)) {
+            throw new LedgerError('TARGET_NOT_FOUND', `undo: event ${target.id} has no effect to reverse`);
+          }
+        }
+      }
+    }
+
+    const [sealed] = seal([draft], headOf(log));
+    log.push(sealed);
+    emit({ kind: 'append', event: sealed });
+    return sealed;
+  }
+
+  function appendSupplier(type, data, opts = {}) {
+    if (!SUPPLIER_TYPES.includes(type)) {
+      throw new LedgerError('BAD_TYPE', `Unknown supplier event type "${type}"`);
+    }
+    if (!suppliers.some((s) => s.id === data?.supplierId)) {
+      throw new LedgerError('NO_SUPPLIER', `unknown supplier "${data?.supplierId}"`);
+    }
+    if (!isAmount(data.amount)) {
+      throw new LedgerError('BAD_AMOUNT', `supplier ${type}: amount must be a whole rupee value ≥ 1`);
+    }
+    if (type === 'writeoff' && !(typeof data.reason === 'string' && data.reason.trim().length >= 3)) {
+      throw new LedgerError('NO_REASON', 'supplier writeoff: a reason is required');
+    }
+    const clean = { supplierId: data.supplierId, amount: data.amount };
+    if (data.note) clean.note = String(data.note).slice(0, 120);
+    if (type === 'writeoff') clean.reason = String(data.reason).trim().slice(0, 200);
+
+    const draft = { type, at: opts.at ?? now(), actor: opts.actor ?? actor, data: clean };
+    const [sealed] = seal([draft], headOf(supplierLog));
+    supplierLog.push(sealed);
+    emit({ kind: 'appendSupplier', event: sealed });
+    return sealed;
+  }
+
+  const emit = (payload) => subscribers.forEach((fn) => fn(payload));
+
+  const state = (opts) => replay(log, opts);
+
+  return {
+    shop,
+
+    /* ---------- reads ---------- */
+    verify() {
+      const shopChain = verifyChain(log);
+      const supplierChain = verifyChain(supplierLog);
+      return {
+        ok: shopChain.ok && supplierChain.ok,
+        shop: { ...shopChain, digest: chainDigest(log), head: headOf(log).prev },
+        suppliers: { ...supplierChain, digest: chainDigest(supplierLog), head: headOf(supplierLog).prev }
+      };
+    },
+
+    getEvents({ customerId, type, fromSeq = 1, limit = 0 } = {}) {
+      let out = log;
+      if (type) out = out.filter((e) => e.type === type);
+      if (customerId) out = out.filter((e) => e.data.customerId === customerId);
+      out = out.filter((e) => e.seq >= fromSeq);
+      return limit > 0 ? out.slice(-limit) : out.slice();
+    },
+
+    getEvent: (id) => log.find((e) => e.id === id) || null,
+
+    getBalances(opts) {
+      const s = state(opts);
+      const names = customerById();
+      return s.customers.map((c) => ({
+        ...c,
+        name: names.get(c.customerId)?.name || c.customerId,
+        aliases: names.get(c.customerId)?.aliases || [],
+        phone: names.get(c.customerId)?.phone || null
+      }));
+    },
+
+    getCustomer(id, opts) {
+      assertCustomer(id, 'getCustomer');
+      const view = customerView(log, id, opts);
+      return { profile: customerById().get(id), ...view };
+    },
+
+    getTotals: (opts) => state(opts).totals,
+    getAgeing: (opts) => state(opts).ageing,
+    getPromises: () => state().promises,
+    getMessages: () => state().messages,
+
+    getAuditTrail(eventId) {
+      const ev = log.find((e) => e.id === eventId);
+      if (!ev) throw new LedgerError('NOT_FOUND', `no event ${eventId}`);
+      const s = state();
+      return {
+        event: ev,
+        corrections: s.correctionsOf.get(eventId) || [],
+        undos: s.undosOf.get(eventId) || [],
+        current: s.byId.get(eventId) || null,
+        chainOk: verifyChain(log).ok
+      };
+    },
+
+    getSuppliers() {
+      const rows = suppliers.map((s) => ({ ...s, payable: 0 }));
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (const e of supplierLog) {
+        const row = byId.get(e.data.supplierId);
+        if (!row) continue;
+        row.payable += e.type === 'purchase' ? e.data.amount : -e.data.amount;
+      }
+      return rows.sort((a, b) => b.payable - a.payable);
+    },
+
+    getSupplierEvents: () => supplierLog.slice(),
+
+    /* ---------- writes ---------- */
+    append,
+    appendSupplier,
+
+    /** Demo/test helper: append an event and return the new derived balance for that customer. */
+    appendAndBalance(type, data, opts) {
+      const ev = append(type, data, opts);
+      const row = this.getBalances().find((c) => c.customerId === (ev.data.customerId || ev.data.patch?.customerId));
+      return { event: ev, balance: row ? row.balance : null };
+    },
+
+    /** Backup. Contains everything needed to rebuild the ledger; no derived values. */
+    exportJSON() {
+      return deepFreeze(JSON.parse(JSON.stringify({
+        version: 1,
+        shop,
+        customers: customerList,
+        suppliers,
+        events: log,
+        supplierEvents: supplierLog
+      })));
+    },
+
+    toCSV() {
+      const names = customerById();
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const head = ['Seq', 'Date', 'Type', 'Customer', 'Amount', 'Note/Reason', 'Hash', 'Prev'];
+      const rows = log.map((e) => [
+        e.seq,
+        new Date(e.at).toISOString(),
+        e.type,
+        names.get(e.data.customerId)?.name || e.data.customerId || '',
+        e.data.amount ?? e.data.patch?.amount ?? '',
+        e.data.reason || e.data.note || '',
+        e.hash,
+        e.prev
+      ].map(esc).join(','));
+      return [head.join(','), ...rows].join('\n');
+    },
+
+    subscribe(fn) {
+      subscribers.add(fn);
+      return () => subscribers.delete(fn);
+    },
+
+    /* read-only escape hatches for tests and the inspector */
+    _log: () => log.slice(),
+    _supplierLog: () => supplierLog.slice(),
+    _customers: () => customerList.map((c) => ({ ...c }))
+  };
+}
+
+/* -------------------------------------------------------------------------
+   Persistence adapter. localStorage in the browser, anything map-like in tests.
+   The engine never depends on it; this is the only module that touches storage.
+   ------------------------------------------------------------------------- */
+
+export const STORAGE_KEY = 'ks-ledger-v1';
+
+export function createLocalLedger({
+  storage = globalThis.localStorage,
+  key = STORAGE_KEY,
+  seed = null,
+  actor = 'owner'
+} = {}) {
+  const read = () => {
+    try {
+      const raw = storage?.getItem(key);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data.events)) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  };
+
+  const saved = read();
+  const initial = saved || (typeof seed === 'function' ? seed() : null);
+  if (!initial) throw new LedgerError('NO_DATA', 'No stored ledger and no seed provided');
+
+  const persist = (ledger) => {
+    try {
+      storage?.setItem(key, JSON.stringify(ledger.exportJSON()));
+    } catch { /* quota or private mode: the in-memory ledger still works */ }
+  };
+
+  const ledger = createLedger({
+    shop: initial.shop,
+    customers: initial.customers,
+    suppliers: initial.suppliers,
+    events: initial.events,
+    supplierEvents: initial.supplierEvents,
+    actor
+  });
+
+  ledger.subscribe(({ kind }) => { if (kind !== 'noop') persist(ledger); });
+  persist(ledger);
+
+  return ledger;
+}

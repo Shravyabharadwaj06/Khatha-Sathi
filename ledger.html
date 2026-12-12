@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ledger inspector — Khatha-Sathi (developer tool)</title>
+  <link rel="stylesheet" href="/design/tokens.css" />
+  <link rel="stylesheet" href="/design/components.css" />
+  <style>
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body, system-ui, sans-serif); }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+    .devbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--surface-ink); color: var(--ink-invert); border-radius: var(--radius-lg, 15px); padding: 10px 14px; font-size: 13px; }
+    .devbar strong { color: var(--ink-invert); }
+    .devbar .grow { flex: 1; }
+    h1 { font-size: 26px; margin: 22px 0 6px; letter-spacing: -0.02em; }
+    h2 { font-size: 17px; margin: 26px 0 10px; letter-spacing: -0.01em; }
+    .sub { color: var(--ink-soft); font-size: 14px; margin: 0 0 18px; max-width: 70ch; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg, 15px); padding: 14px 16px; }
+    .stat { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+    .stat:last-child { border-bottom: 0; }
+    .stat b { font-variant-numeric: tabular-nums; }
+    .ok { color: var(--green-700); }
+    .bad { color: var(--red-700, #A33124); }
+    .mini { font-size: 12px; color: var(--ink-soft); }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); position: sticky; top: 0; background: var(--bg); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.row:hover { background: var(--surface-sunk); cursor: pointer; }
+    tr.voided td { text-decoration: line-through; color: var(--ink-faint); }
+    tr.corrected td.type::after { content: " · corrected"; color: var(--ink-faint); font-size: 11px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    .hash { color: var(--ink-faint); }
+    .tabs { display: flex; gap: 6px; margin: 18px 0 10px; }
+    .tabs button[aria-selected="true"] { background: var(--surface-ink); color: var(--ink-invert); border-color: var(--surface-ink); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--surface-sunk); color: var(--ink-soft); }
+    .pill.credit { background: var(--tint-saffron); color: var(--ink); }
+    .pill.payment { background: var(--tint-green); color: var(--green-900); }
+    .pill.writeoff { background: var(--tint-red); color: var(--red-700, #A33124); }
+    .pill.correction, .pill.undo { background: #EEE8F8; color: #4B3A73; }
+    .pill.promise, .pill.message { background: #E8F0F7; color: #274A63; }
+    .scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg, 15px); background: var(--surface); }
+    .drawer { position: fixed; inset: auto 0 0 0; background: var(--surface); border-top: 3px solid var(--surface-ink); box-shadow: 0 -18px 40px rgba(0,0,0,.18); padding: 16px 20px 24px; max-height: 70vh; overflow: auto; z-index: 20; }
+    .drawer[hidden] { display: none; }
+    .drawer h3 { margin: 0 0 4px; font-size: 16px; }
+    .kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; font-size: 13px; margin: 10px 0; }
+    .kv dt { color: var(--ink-soft); }
+    .kv dd { margin: 0; }
+    .bar { height: 10px; background: var(--surface-sunk); border-radius: 999px; overflow: hidden; display: flex; }
+    .bar i { display: block; height: 100%; }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-soft); margin-top: 6px; flex-wrap: wrap; }
+    .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; background: var(--sw, #ccc); }
+    .flash { position: fixed; top: 16px; right: 16px; background: var(--surface-ink); color: var(--ink-invert); padding: 10px 14px; border-radius: 10px; font-size: 13px; z-index: 40; opacity: 0; transform: translateY(-6px); transition: .15s; }
+    .flash.show { opacity: 1; transform: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="devbar">
+      <strong>DEV TOOL</strong>
+      <span>Ledger inspector · not shipped to shopkeepers · data stays in this browser</span>
+      <span class="grow"></span>
+      <span id="chain-badge" class="pill">checking…</span>
+    </div>
+
+    <h1>Ledger inspector</h1>
+    <p class="sub">
+      Every number below is derived by replaying the append-only event log. Correct, undo or tamper
+      with a row and watch the hash chain react. This page is the Phase 3 acceptance check:
+      <em>tampering is detected</em>.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="stat"><span>Shop events</span><b id="stat-events">–</b></div>
+        <div class="stat"><span>Chain head</span><b id="stat-head" class="mono hash">–</b></div>
+        <div class="stat"><span>Last verify</span><b id="stat-verify">–</b></div>
+        <div class="stat"><span>Digest</span><b id="stat-digest" class="mono hash">–</b></div>
+      </div>
+      <div class="card">
+        <div class="stat"><span>Outstanding</span><b id="stat-out">–</b></div>
+        <div class="stat"><span>Advances</span><b id="stat-adv">–</b></div>
+        <div class="stat"><span>Net</span><b id="stat-net">–</b></div>
+        <div class="stat"><span>Debtors</span><b id="stat-debtors">–</b></div>
+      </div>
+      <div class="card">
+        <div class="stat"><span>Supplier stream</span><b id="stat-sup">–</b></div>
+        <div class="stat"><span>Payable</span><b id="stat-payable">–</b></div>
+        <div class="stat"><span>Seed clock</span><b id="stat-clock" class="mono">–</b></div>
+      </div>
+    </div>
+
+    <h2>Tamper lab</h2>
+    <p class="sub">These buttons edit the in-memory copy (never the saved seed) and then re-verify. A healthy ledger turns the badge red.</p>
+    <div class="tools">
+      <button class="ds-btn ds-btn--ghost" data-tamper="amount">Edit a random amount</button>
+      <button class="ds-btn ds-btn--ghost" data-tamper="customer">Move an event to another customer</button>
+      <button class="ds-btn ds-btn--ghost" data-tamper="delete">Delete a middle event</button>
+      <button class="ds-btn ds-btn--ghost" data-tamper="reorder">Swap two events</button>
+      <button class="ds-btn ds-btn--ghost" data-tamper="reset">Reset to seed</button>
+      <button class="ds-btn ds-btn--ghost" data-tamper="reload">Reload saved ledger</button>
+    </div>
+    <p class="mini" id="tamper-note">Tamper edits are not persisted. Reset restores the deterministic demo ledger.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="ds-btn ds-btn--ghost" role="tab" aria-selected="true" data-tab="events">Events</button>
+      <button class="ds-btn ds-btn--ghost" role="tab" aria-selected="false" data-tab="balances">Balances</button>
+      <button class="ds-btn ds-btn--ghost" role="tab" aria-selected="false" data-tab="ageing">Ageing</button>
+      <button class="ds-btn ds-btn--ghost" role="tab" aria-selected="false" data-tab="suppliers">Suppliers</button>
+    </div>
+
+    <section id="tab-events">
+      <div class="scroll">
+        <table>
+          <thead><tr><th class="num">Seq</th><th>When</th><th>Type</th><th>Customer</th><th class="num">Amount</th><th>Note / reason</th><th>Hash</th></tr></thead>
+          <tbody id="events-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-balances" hidden>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Customer</th><th class="num">Balance</th><th class="num">Given</th><th class="num">Paid</th><th class="num">Write-off</th><th class="num">Age</th><th>Aliases</th></tr></thead>
+          <tbody id="balances-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-ageing" hidden>
+      <div class="card">
+        <div class="bar" id="age-bar"></div>
+        <div class="legend">
+          <span style="--sw:var(--green-500)">0–7 days</span>
+          <span style="--sw:var(--saffron-500, #D08A2C)">8–30</span>
+          <span style="--sw:#B5654F">31–60</span>
+          <span style="--sw:var(--red-600, #A33124)">60+</span>
+        </div>
+        <div id="age-table" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <section id="tab-suppliers" hidden>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Supplier</th><th class="num">Payable</th><th class="num">Events</th><th>Stream verified</th></tr></thead>
+          <tbody id="suppliers-body"></tbody>
+        </table>
+      </div>
+      <h2>Supplier events</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th class="num">Seq</th><th>When</th><th>Type</th><th>Supplier</th><th class="num">Amount</th><th>Hash</th></tr></thead>
+          <tbody id="supplier-events-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="drawer" id="drawer" hidden>
+    <h3 id="drawer-title">Event</h3>
+    <div class="mini" id="drawer-sub"></div>
+    <dl class="kv" id="drawer-kv"></dl>
+    <div id="drawer-trail"></div>
+    <div class="tools" style="margin-top:14px">
+      <button class="ds-btn ds-btn--ghost" id="drawer-close">Close</button>
+    </div>
+  </aside>
+
+  <div class="flash" id="flash"></div>
+  <script type="module" src="/src/ledger/inspector.js"></script>
+</body>
+</html>
