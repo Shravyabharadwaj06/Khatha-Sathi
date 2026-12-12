@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen
+  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen, ShieldAlert
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -199,7 +199,7 @@ function EditCustomerSheet({ lang, customer, customers, onClose }) {
 }
 
 function CustomerDetail({ customer, lang, onVoice, onManual }) {
-  const { ledger, version, events, customers } = useApp();
+  const { ledger, version, events, customers, isDisputed, disputeEvent, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const view = useMemo(() => {
     try { return ledger.getCustomer(customer.id); } catch { return null; }
@@ -261,6 +261,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
         <div className="customer-hero__stat">
           <span className="small">{customer.balance > 0 ? t(lang, 'customers.balance') : customer.balance < 0 ? t(lang, 'customers.advance') : t(lang, 'customers.clear')}</span>
           <strong className={`num num--xl${overdue ? ' text-overdue' : ''}`}>{rupees(Math.abs(customer.balance))}</strong>
+          {history.some((e) => isDisputed(e.id)) ? <span className="disputed-chip"><ShieldAlert size={13} /> {t(lang, 'dispute.underDispute')}</span> : null}
           <span className="tiny muted">
             {t(lang, 'customers.entriesCount', { count: customer.entries })}
             {overdue ? ` · ${t(lang, 'customers.overdueDays', { days: row.ageDays })}` : ''}
@@ -274,6 +275,27 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
         </button>
         <button type="button" className="btn btn--secondary" onClick={() => { feedback.tap(); onManual(customer, 'payment'); }}>
           <ArrowDownLeft size={19} /> {t(lang, 'customers.manualRepayment')}
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          title={t(lang, 'disputes.title')}
+          onClick={() => {
+            feedback.tap();
+            const live = history.filter((e) => MONEY.has(e.type) && !voided.has(e.id));
+            const target = live.length ? live[live.length - 1] : null;
+            if (!target) { notify(t(lang, 'disputes.noTarget'), 'error'); return; }
+            try {
+              disputeEvent({ targetId: target.id, reason: 'Customer said galat', source: 'inbox', channel: 'whatsapp' });
+              notify(t(lang, 'dispute.alert', { name: customer.name, amount: rupees(target.data?.amount || 0) }), 'error');
+              feedback.success();
+            } catch {
+              notify(t(lang, 'voice.error'), 'error');
+              feedback.error();
+            }
+          }}
+        >
+          <ShieldAlert size={19} /> {t(lang, 'disputes.title')}
         </button>
       </div>
 
@@ -301,6 +323,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
             {history.map((event) => {
               const isMoney = MONEY.has(event.type);
               const undone = voided.has(event.id);
+              const disputed = isDisputed(event.id);
               const corrections = correctionsByTarget.get(event.id) || [];
               const target = event.data?.targetId ? byId.get(event.data.targetId) : null;
               const label = event.type === 'credit' ? t(lang, 'home.entryCredit')
@@ -310,11 +333,13 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
                       : event.type === 'undo' ? t(lang, 'common.undo')
                         : event.type;
               return (
-                <li key={event.id} className={`history-row${undone ? ' is-undone' : ''}`}>
+                <li key={event.id} className={`history-row${undone ? ' is-undone' : ''}${disputed ? ' is-disputed' : ''}`}>
                   <span className={`history-row__dot history-row__dot--${event.type}`} aria-hidden="true" />
                   <div className="history-row__main">
                     <strong>{label}</strong>
                     <span className="small muted">{dayLabel(event.at, lang, t)}{event.data?.source === 'voice' ? ' · 🎙' : ''}</span>
+                    {disputed ? <span className="disputed-chip"><ShieldAlert size={12} /> {t(lang, 'dispute.underDispute')}</span> : null}
+                    {event.actor && event.actor !== 'owner' ? <span className="tiny muted">{t(lang, 'staff.tagged', { name: event.actor })}</span> : null}
                     {event.data?.transcript ? <span className="tiny muted history-row__transcript">“{event.data.transcript}”</span> : null}
                     {event.data?.reason ? <span className="tiny muted">{event.data.reason}</span> : null}
                     {target ? <button type="button" className="history-row__link" onClick={() => navigate(`/audit/${encodeURIComponent(target.id)}`)}>{t(lang, 'audit.originalEvent')} · #{target.seq}</button> : null}

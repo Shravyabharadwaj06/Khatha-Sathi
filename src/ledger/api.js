@@ -84,9 +84,15 @@ export function createLedger({
     if (draft.data.customerId) assertCustomer(draft.data.customerId, type);
     if (type === 'correction' && draft.data.patch.customerId) assertCustomer(draft.data.patch.customerId, type);
 
-    if (type === 'correction' || type === 'undo') {
+    if (type === 'correction' || type === 'undo' || type === 'dispute') {
       const target = assertTargetable(draft.data.targetId, type);
       const state = replay(log, { asOf: draft.at });
+      if (type === 'dispute') {
+        // A dispute is a fact about a live money event, not a guess.
+        if (state.byId.get(target.id)?.voided) {
+          throw new LedgerError('ALREADY_UNDONE', `dispute: event ${target.id} is already voided`);
+        }
+      }
       if (type === 'undo') {
         if (state.byId.get(target.id)?.voided) {
           throw new LedgerError('ALREADY_UNDONE', `undo: event ${target.id} was already undone`);
@@ -98,6 +104,12 @@ export function createLedger({
           }
         }
       }
+    }
+
+    if (type === 'resolve') {
+      const target = log.find((e) => e.id === draft.data.targetId);
+      if (!target) throw new LedgerError('TARGET_NOT_FOUND', `resolve: no event with id ${draft.data.targetId}`);
+      if (target.type !== 'dispute') throw new LedgerError('IMMUTABLE_TARGET', `resolve: a ${target.type} event cannot be the target of a resolve`);
     }
 
     const [sealed] = seal([draft], headOf(log));
@@ -321,6 +333,22 @@ export function createLedger({
     getAgeing: (opts) => state(opts).ageing,
     getPromises: () => state().promises,
     getMessages: () => state().messages,
+
+    /** All dispute events with their target's customer resolved; includes resolved ones. */
+    getDisputes() {
+      const s = state();
+      return s.disputes.map((d) => ({
+        ...d,
+        customerId: s.byId.get(d.targetId)?.customerId || null,
+        disputed: s.disputed.has(d.targetId)
+      }));
+    },
+    /** Disputes that are still open — no resolve, target not voided, entry not corrected. */
+    getOpenDisputes() {
+      const s = state();
+      return this.getDisputes().filter((d) => d.disputed);
+    },
+    isDisputed: (eventId) => state().disputed.has(eventId),
 
     getAuditTrail(eventId) {
       const ev = log.find((e) => e.id === eventId);

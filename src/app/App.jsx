@@ -12,7 +12,7 @@ import {
   gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor
 } from './lib/voice/gate.js';
 import {
-  findUndoTarget, findCorrectionTarget, buildCorrectionPatch
+  findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets
 } from './lib/voice/targets.js';
 import { parseEntry } from '../nlu/parse.js';
 import Onboarding from './screens/Onboarding.jsx';
@@ -21,6 +21,7 @@ import Customers from './screens/Customers.jsx';
 import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
+import DisputesInbox from './screens/DisputesInbox.jsx';
 import SettingsScreen from './screens/Settings.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
@@ -187,10 +188,22 @@ export default function App() {
     showBalanceCustomer(parsed, language);
   };
 
+  const needsOwnerApproval = (draft) => {
+    if (!settings.staffMode || !settings.staffName?.trim()) return false;
+    if (draft.type === 'writeoff') return false; // already PIN-gated
+    const amount = Number(draft.amount);
+    return Number.isFinite(amount) && amount > (settings.approvalThreshold ?? 500);
+  };
+
   const commitDraft = (draft, { language = lang } = {}) => {
     // Sensitive action (write-off) is gated by the PIN; PinGate also accepts a spoken PIN.
     if (draft.type === 'writeoff' && settings?.pinHash) {
-      setPinGate({ language, draft });
+      setPinGate({ language, draft, kind: 'writeoff' });
+      return;
+    }
+    // Phase 9 — staff entries above the owner's approval threshold go to the owner.
+    if (needsOwnerApproval(draft)) {
+      setPinGate({ language, draft, kind: 'staff' });
       return;
     }
     performCommit(draft, { language });
@@ -214,6 +227,10 @@ export default function App() {
       if (draft.transcript) data.transcript = draft.transcript;
 
       const event = append(draft.type, data);
+      // Phase 9 — send a receipt after a credit (consent-gated, opt-out aware).
+      if (event?.type === 'credit') {
+        try { app.sendReceipt({ customerId, amount: draft.amount }); } catch { /* never block the commit */ }
+      }
       sessionRef.current += 1;
       clarifyCtxRef.current = null;
       stopRecognizer();
@@ -454,6 +471,55 @@ export default function App() {
   const handleVoiceCustomerCommand = (value, language) => {
     const raw = String(value || '').trim();
     const lower = raw.toLowerCase();
+
+    // Phase 9 — customer dispute: "dispute Ramesh", "Ramesh ne galat kaha", "Ramesh said galat".
+    const disputeMatch = raw.match(/^(?:dispute|galat)\s+(.+)$/i)
+      || raw.match(/^(.+?)\s+(?:ne|ko|hai)\s*galat/i)
+      || raw.match(/^(.+?)\s+said\s+(?:galat|wrong|incorrect|गलत)/i);
+    if (disputeMatch) {
+      const name = disputeMatch[1].trim().replace(/[.।!?]+$/, '');
+      const live = liveTargets(app.events || []).filter((e) => ['credit', 'payment', 'writeoff'].includes(e.type));
+      let target = null;
+      if (name && !/^(?:last|latest|something|this)$/i.test(name)) {
+        const customer = findCustomerByName(name, customers);
+        if (customer) {
+          const mine = live.filter((e) => e.data?.customerId === customer.id);
+          target = mine.length ? mine[mine.length - 1] : null;
+        }
+      } else {
+        const named = live.length ? live[live.length - 1] : null;
+        target = named;
+      }
+      if (!target) {
+        const message = t(language, 'dispute.noTarget');
+        setFlow({ mode: 'voice', state: 'error', transcript: raw, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return true;
+      }
+      try {
+        stopReadback();
+        app.disputeEvent({
+          targetId: target.id,
+          reason: 'Customer said galat',
+          source: 'voice',
+          channel: 'whatsapp'
+        });
+        feedback.success();
+        const customer = customers.find((c) => c.id === target.data?.customerId);
+        const msg = t(language, 'dispute.alert', { name: customer?.name || '—', amount: rupees(target.data?.amount || 0) });
+        notify(msg, 'error');
+        speakText(msg, language).catch(() => {});
+        setFlow(IDLE);
+        navigate('/');
+        return true;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return true;
+      }
+    }
+
     const addMatch = raw.match(/^(?:add customer|new customer|naya grahak|naya customer|ಹೊಸ ಗ್ರಾಹಕ|naya graahak)\s+(.+)$/i);
     if (addMatch) {
       const name = addMatch[1].trim().replace(/[.。!?]+$/, '');
@@ -846,6 +912,7 @@ export default function App() {
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
+        {route.name === 'disputes' ? <DisputesInbox lang={lang} /> : null}
         {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
       </main>
 
@@ -894,7 +961,7 @@ export default function App() {
         <PinGate
           lang={pinGate.language}
           pinHash={settings.pinHash}
-          title={t(pinGate.language, 'pin.sensitive')}
+          title={t(pinGate.language, pinGate.kind === 'staff' ? 'pin.staffTitle' : 'pin.sensitive')}
           onClose={() => setPinGate(null)}
           onSuccess={() => {
             const { language, draft } = pinGate;

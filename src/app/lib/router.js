@@ -27,6 +27,7 @@ export function parseRoute(path = currentPath()) {
   if (parts[0] === 'ask') return { name: 'ask', param: null };
   if (parts[0] === 'reports') return { name: 'reports', param: null };
   if (parts[0] === 'audit') return { name: 'audit', param: parts[1] ? decodeURIComponent(parts[1]) : null };
+  if (parts[0] === 'disputes') return { name: 'disputes', param: null };
   if (parts[0] === 'settings') return { name: 'settings', param: null };
   return { name: 'home', param: null };
 }

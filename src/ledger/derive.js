@@ -32,6 +32,8 @@ export function replay(events, { asOf = Date.now() } = {}) {
   const undosOf = new Map();       // targetId -> [undo events]
   const promises = [];
   const messages = [];
+  const disputes = [];
+  const resolutions = [];
 
   for (const ev of events) {
     const { seq, at, data, type } = ev;
@@ -82,6 +84,14 @@ export function replay(events, { asOf = Date.now() } = {}) {
 
       case 'promise':
         promises.push({ eventId: ev.id, seq, at, ...data, kept: false });
+        break;
+
+      case 'dispute':
+        disputes.push({ eventId: ev.id, seq, at, targetId: data.targetId, reason: data.reason || '', source: data.source || '', channel: data.channel || '' });
+        break;
+
+      case 'resolve':
+        resolutions.push(ev);
         break;
 
       case 'message':
@@ -184,6 +194,20 @@ export function replay(events, { asOf = Date.now() } = {}) {
     byId.set(id, { ...cur, voided: voided.has(id) });
   }
 
+  // Disputed set: target ids with an unresolved dispute. Auto-resolved when the target
+  // is voided or corrected (a correction is what the dispute asked for).
+  const resolvedDisputeIds = new Set(resolutions.map((r) => r.data.targetId));
+  const disputed = new Set();
+  const disputeCustomer = new Map();
+  for (const d of disputes) {
+    if (resolvedDisputeIds.has(d.eventId)) continue;
+    const cur = byId.get(d.targetId);
+    if (!cur || cur.voided) continue;
+    if ((correctionsOf.get(d.targetId) || []).length) continue;
+    disputed.add(d.targetId);
+    disputeCustomer.set(d.targetId, cur.customerId);
+  }
+
   return {
     asOf,
     customers,
@@ -199,7 +223,10 @@ export function replay(events, { asOf = Date.now() } = {}) {
     messages,
     byId,
     correctionsOf,
-    undosOf
+    undosOf,
+    disputes,
+    disputed,
+    disputeCustomer
   };
 }
 

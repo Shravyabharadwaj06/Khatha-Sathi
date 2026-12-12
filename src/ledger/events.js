@@ -3,7 +3,7 @@
 
 export const MONEY_TYPES = ['credit', 'payment', 'writeoff'];
 export const META_TYPES = ['promise', 'message'];
-export const ALL_TYPES = [...MONEY_TYPES, 'correction', 'undo', ...META_TYPES];
+export const ALL_TYPES = [...MONEY_TYPES, 'correction', 'undo', 'dispute', 'resolve', ...META_TYPES];
 
 export const TYPE_LABEL = {
   credit: 'Udhaar',
@@ -11,6 +11,8 @@ export const TYPE_LABEL = {
   writeoff: 'Write-off',
   correction: 'Correction',
   undo: 'Undo',
+  dispute: 'Dispute',
+  resolve: 'Resolve',
   promise: 'Promise',
   message: 'Message'
 };
@@ -95,6 +97,19 @@ export function validateData(type, data) {
       need(isAmount(data.amount), 'BAD_AMOUNT', 'promise: amount must be a whole rupee value ≥ 1');
       need(isInt(data.dueAt), 'BAD_DUE', 'promise: dueAt (epoch ms) is required');
       return { customerId: data.customerId, amount: data.amount, dueAt: data.dueAt };
+    }
+    case 'dispute': {
+      need(isId(data.targetId), 'NO_TARGET', 'dispute: targetId is required');
+      const out = { targetId: data.targetId };
+      if (data.reason !== undefined) out.reason = String(data.reason ?? '').trim().slice(0, 200);
+      if (data.source !== undefined) out.source = String(data.source ?? '').slice(0, 40);
+      if (data.channel !== undefined) out.channel = String(data.channel ?? '').slice(0, 40);
+      return out;
+    }
+    case 'resolve': {
+      need(isId(data.targetId), 'NO_TARGET', 'resolve: targetId is required');
+      const action = ['confirm', 'dismiss'].includes(data.action) ? data.action : 'confirm';
+      return { targetId: data.targetId, action };
     }
     case 'message': {
       need(isId(data.customerId), 'NO_CUSTOMER', 'message: customerId is required');

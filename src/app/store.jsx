@@ -226,7 +226,12 @@ export function AppProvider({ children }) {
   const profileById = useMemo(() => new Map(allProfiles.map((c) => [c.id, c])), [allProfiles]);
 
   /* ---- writes ---- */
-  const append = useCallback((type, data, opts) => ledgerRef.current.append(type, data, opts), []);
+  const isStaffActive = Boolean(settings.staffMode && settings.staffName?.trim());
+
+  const append = useCallback((type, data, opts = {}) => {
+    const staff = isStaffActive ? settings.staffName.trim() : null;
+    return ledgerRef.current.append(type, data, { ...opts, actor: opts?.actor ?? staff ?? 'owner' });
+  }, [settings.staffMode, settings.staffName]);
   const undo = useCallback((eventId, reason = 'Undo from the app') => ledgerRef.current.append('undo', { targetId: eventId, reason }), []);
   const addCustomer = useCallback((payload) => ledgerRef.current.addCustomer(payload), []);
   const updateCustomer = useCallback((id, patch) => ledgerRef.current.updateCustomer(id, patch), []);
@@ -234,6 +239,50 @@ export function AppProvider({ children }) {
   const verify = useCallback(() => (ledgerRef.current ? ledgerRef.current.verify() : { ok: true, shop: { checked: 0 }, suppliers: { checked: 0 } }), []);
   const exportJSON = useCallback(() => (ledgerRef.current ? ledgerRef.current.exportJSON() : emptySeed(settings.shopName)), [settings.shopName]);
   const toCSV = useCallback(() => (ledgerRef.current ? ledgerRef.current.toCSV() : ''), []);
+
+  /**
+   * Phase 9 — trust layer.
+   * Receipts: after a credit, if the owner consented (settings.receiptsEnabled) and the
+   * customer has not opted out, record a message event (queued — no backend in this
+   * offline build) and log it in the consent log. Never throws; returns the message event or null.
+   */
+  const sendReceipt = useCallback(({ customerId, amount }) => {
+    try {
+      if (!settings.receiptsEnabled) return null;
+      if (settings.receiptOptOut?.includes(customerId)) return null;
+      const customer = (ledgerRef.current ? ledgerRef.current.getCustomers() : []).find((c) => c.id === customerId);
+      if (!customer) return null;
+      const channel = settings.receiptChannel || 'whatsapp';
+      const shop = settings.shopName || '—';
+      const body = `Rs ${amount} udhaar added by ${shop}`;
+      const ev = ledgerRef.current.append('message', {
+        customerId, channel, body, status: 'queued', source: 'receipt'
+      });
+      const entry = { at: Date.now(), action: 'receipt-queued', customerId, channel, messageId: ev.id, body };
+      setSettings((prev) => ({
+        ...prev,
+        consentLog: [...(prev.consentLog || []).slice(-59), entry]
+      }));
+      return ev;
+    } catch {
+      return null;
+    }
+  }, [settings]);
+
+  /** Phase 9 — dispute the event. Returns the dispute event. Throws if target invalid. */
+  const disputeEvent = useCallback(({ targetId, reason, source, channel } = {}) => {
+    return ledgerRef.current.append('dispute', { targetId, reason, source, channel });
+  }, []);
+
+  /** Phase 9 — resolve a confirmed/dismissed dispute. */
+  const resolveDispute = useCallback(({ disputeEventId, action = 'confirm' } = {}) => {
+    return ledgerRef.current.append('resolve', { targetId: disputeEventId, action });
+  }, []);
+
+  const getOpenDisputes = useCallback(() => (ledgerRef.current ? ledgerRef.current.getOpenDisputes() : []), [version]);
+  const getDisputes = useCallback(() => (ledgerRef.current ? ledgerRef.current.getDisputes() : []), [version]);
+  const isDisputed = useCallback((eventId) => (ledgerRef.current ? ledgerRef.current.isDisputed(eventId) : false), [version]);
+  const getMessages = useCallback(() => (ledgerRef.current ? ledgerRef.current.getMessages() : []), [version]);
 
   const unlock = useCallback(async (pin) => {
     if (!verifyPin(pin, settings)) return false;
@@ -315,6 +364,13 @@ export function AppProvider({ children }) {
     verify,
     exportJSON,
     toCSV,
+    sendReceipt,
+    disputeEvent,
+    resolveDispute,
+    getOpenDisputes,
+    getDisputes,
+    isDisputed,
+    getMessages,
     unlock,
     lockNow,
     setPinCode,
