@@ -12,3 +12,6 @@ testset/recordings/*
 interviews/*.jpg
 interviews/*.m4a
 interviews/*.wav
+
+# internal screenshots of the design prototype
+design/.shots/

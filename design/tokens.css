@@ -1,0 +1,180 @@
+/* ==========================================================================
+   Khatha-Sathi design tokens — v1 (Phase 2)
+   Warm, paper-like, readable at arm's length under a shop light.
+   Load this before any component CSS. No colour is used outside these names.
+
+   Rules that the tokens enforce:
+   - red (--red-*) is ONLY for overdue or disputed. Never "delete", never "error"
+     (errors use ink + icon, because red must keep meaning money risk).
+   - saffron (--saffron-*) is ONLY the mic / listening state. It must stay rare.
+   - green is ownership: primary action, confirmed state, money in.
+   ========================================================================== */
+
+:root {
+  /* ---- surfaces: warm off-white, like the paper khata ------------------- */
+  --bg:              #FAF7F0;   /* app background */
+  --surface:         #FFFFFF;   /* cards, sheets */
+  --surface-sunk:    #F2EDE2;   /* inputs, chips, pressed rows */
+  --surface-ink:     #17231E;   /* dark panel (balance hero) */
+  --tint-green:      #E7F0E9;
+  --tint-saffron:    #FBEBD3;
+  --tint-red:        #FBE6E3;
+
+  /* ---- ink ------------------------------------------------------------- */
+  --ink:             #17231E;   /* primary text, 12.9:1 on --bg */
+  --ink-soft:        #4E5F55;   /* secondary text, 7.0:1 */
+  --ink-faint:       #78877D;   /* hints only, never body copy */
+  --ink-invert:      #F7F4EC;
+  --ink-invert-soft: #C9D5CD;
+
+  /* ---- lines ----------------------------------------------------------- */
+  --line:            #E3DCCD;
+  --line-strong:     #CFC6B2;
+  --line-invert:     #2C4036;
+
+  /* ---- green: primary / confirmed / money in --------------------------- */
+  --green-900:       #0E3A2B;
+  --green-700:       #175C43;   /* primary button, links, focus */
+  --green-600:       #1E6B4F;   /* hover */
+  --green-500:       #2E7D5B;
+  --green-200:       #B9D3C3;
+
+  /* ---- saffron: mic (solid) + "needs a human decision" (tint) ----------- */
+  --saffron-700:     #A9610B;
+  --saffron-600:     #C2760F;   /* mic ring, waveform */
+  --saffron-500:     #E08A1E;   /* mic fill */
+  --saffron-200:     #F6D9A9;
+
+  /* ---- red: overdue / disputed only ------------------------------------ */
+  --red-700:         #8C1D18;
+  --red-600:         #B3261E;
+  --red-200:         #EBB6B1;
+
+  /* ---- type ------------------------------------------------------------ */
+  /* One family covers Latin, Kannada and Devanagari so mixed lines align. */
+  --font-sans: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari",
+               "Nirmala UI", "Tunga", system-ui, -apple-system, sans-serif;
+
+  --text-xs:   0.75rem;   /* 12 — labels, timestamps */
+  --text-sm:   0.875rem;  /* 14 — captions, metadata */
+  --text-base: 1rem;      /* 16 — body, never smaller on a phone */
+  --text-lg:   1.125rem;  /* 18 — row titles, buttons */
+  --text-xl:   1.375rem;  /* 22 — section headers */
+  --text-2xl:  1.75rem;   /* 28 — screen titles */
+  --num-lg:    2rem;      /* 32 — row balances */
+  --num-xl:    2.5rem;    /* 40 — customer balance */
+  --num-hero:  3.25rem;   /* 52 — home total */
+
+  --leading-tight: 1.15;
+  --leading-body:  1.45;
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-bold:    600;
+  --weight-heavy:   700;
+
+  /* ---- space (4px grid) ------------------------------------------------ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---- shape ----------------------------------------------------------- */
+  --radius-sm:   8px;
+  --radius-md:   14px;
+  --radius-lg:   20px;
+  --radius-xl:   28px;
+  --radius-pill: 999px;
+
+  /* ---- depth (soft, paper-like; never a hard drop shadow) --------------- */
+  --shadow-card:  0 1px 2px #17231E0A, 0 8px 24px #17231E0D;
+  --shadow-sheet: 0 -8px 32px #17231E1A;
+  --shadow-mic:   0 10px 28px #E08A1E40;
+
+  /* ---- targets & motion ------------------------------------------------ */
+  --tap-min: 48px;
+  --tap-mic: 72px;
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* Large-font / low-literacy mode: same layout, bigger everything, icons stay.
+   Applied by `data-large` on <html>. Also respects the OS setting. */
+html[data-large] {
+  --text-xs: 0.95rem;
+  --text-sm: 1.05rem;
+  --text-base: 1.2rem;
+  --text-lg: 1.35rem;
+  --text-xl: 1.6rem;
+  --text-2xl: 2rem;
+  --num-lg: 2.3rem;
+  --num-xl: 2.9rem;
+  --num-hero: 3.8rem;
+  --tap-min: 56px;
+  --tap-mic: 84px;
+}
+
+/* ---- base ---------------------------------------------------------------- */
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+
+h1 { font-size: var(--text-2xl); font-weight: var(--weight-heavy); line-height: var(--leading-tight); }
+h2 { font-size: var(--text-xl);  font-weight: var(--weight-bold);   line-height: var(--leading-tight); }
+h3 { font-size: var(--text-lg);  font-weight: var(--weight-bold);   line-height: var(--leading-tight); }
+
+/* Indian money: tabular so columns of rupees line up, and the ₹ never drifts. */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.01em;
+}
+.num--lg   { font-size: var(--num-lg); }
+.num--xl   { font-size: var(--num-xl); }
+.num--hero { font-size: var(--num-hero); line-height: 1; }
+
+.muted    { color: var(--ink-soft); }
+.faint    { color: var(--ink-faint); }
+.small    { font-size: var(--text-sm); }
+.tiny     { font-size: var(--text-xs); }
+.tabular  { font-variant-numeric: tabular-nums; }
+
+/* One visible focus style everywhere. Never remove it without a replacement. */
+:focus-visible {
+  outline: 3px solid var(--green-700);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Motion is decoration; the interface must work without it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Screen-reader-only, for icon-only buttons (mic, back, close). */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

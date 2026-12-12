@@ -1,0 +1,281 @@
+/* ==========================================================================
+   Khatha-Sathi components — v1 (Phase 2)
+   Only tokens.css variables are used. Every component ships all its states.
+   Class names are `ds-*` so they cannot collide with the existing app CSS.
+   ========================================================================== */
+
+.ds-screen {
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.ds-body { flex: 1; padding: var(--space-4) var(--space-4) calc(var(--space-8) + var(--space-4)); }
+
+/* ---- buttons ------------------------------------------------------------- */
+.ds-btn {
+  min-height: var(--tap-min);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font: inherit; font-size: var(--text-lg); font-weight: var(--weight-bold);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.ds-btn:active { transform: scale(0.98); }
+.ds-btn--primary { background: var(--green-700); color: var(--ink-invert); }
+.ds-btn--primary:hover { background: var(--green-600); }
+.ds-btn--ghost { background: transparent; border-color: var(--line-strong); }
+.ds-btn--danger { background: transparent; border-color: var(--red-600); color: var(--red-700); }
+.ds-btn--block { width: 100%; }
+.ds-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* ---- mic: the one saffron thing on the screen ---------------------------- */
+.ds-mic {
+  position: relative;
+  width: var(--tap-mic); height: var(--tap-mic);
+  border-radius: 50%;
+  border: none;
+  background: var(--saffron-500);
+  color: #2A1600;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-mic);
+  transition: background var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.ds-mic:hover { background: var(--saffron-600); }
+.ds-mic:active { transform: scale(0.96); }
+.ds-mic svg { width: 34px; height: 34px; }
+
+/* listening: ring expands, mic turns deep saffron, waveform appears */
+.ds-mic[data-state="listening"] { background: var(--saffron-700); color: #fff; }
+.ds-mic[data-state="listening"]::before,
+.ds-mic[data-state="listening"]::after {
+  content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  border: 2px solid var(--saffron-500); animation: ds-ring 1.6s var(--ease) infinite;
+}
+.ds-mic[data-state="listening"]::after { animation-delay: 0.8s; }
+@keyframes ds-ring { 0% { transform: scale(0.9); opacity: 0.7; } 100% { transform: scale(1.45); opacity: 0; } }
+
+/* thinking: three dots instead of the icon */
+.ds-mic[data-state="thinking"] { background: var(--surface-sunk); color: var(--ink-soft); box-shadow: none; }
+.ds-mic[data-state="thinking"] svg { display: none; }
+.ds-dots { display: none; gap: 6px; }
+.ds-mic[data-state="thinking"] .ds-dots { display: inline-flex; }
+.ds-dots i {
+  width: 9px; height: 9px; border-radius: 50%; background: var(--green-700);
+  animation: ds-bounce 1s var(--ease) infinite;
+}
+.ds-dots i:nth-child(2) { animation-delay: 0.15s; }
+.ds-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ds-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-6px); opacity: 1; } }
+
+/* error from mic: no red — ink outline + a message, because red means money */
+.ds-mic[data-state="error"] { background: var(--surface-sunk); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line-strong); }
+
+.ds-mic-label { text-align: center; font-size: var(--text-sm); color: var(--ink-soft); margin-top: var(--space-3); }
+
+/* ---- confirmation card --------------------------------------------------- */
+.ds-confirm {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-5);
+}
+.ds-confirm__heard {
+  background: var(--surface-sunk);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: var(--space-4);
+}
+.ds-confirm__row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-3); padding: var(--space-3) 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ds-confirm__row:last-of-type { border-bottom: none; }
+.ds-confirm__label { font-size: var(--text-sm); color: var(--ink-soft); }
+.ds-confirm__value { font-size: var(--text-lg); font-weight: var(--weight-bold); text-align: right; }
+.ds-confirm__amount { font-size: var(--num-xl); }
+.ds-confirm__actions { display: flex; gap: var(--space-3); margin-top: var(--space-4); }
+.ds-confirm__actions .ds-btn { flex: 1; }
+
+/* amber banner inside the card: something was guessed, confirm it */
+.ds-hint {
+  display: flex; gap: var(--space-2); align-items: flex-start;
+  background: var(--tint-saffron);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-3);
+}
+
+/* ---- customer row -------------------------------------------------------- */
+.ds-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-2);
+  background: transparent;
+  border: none; border-bottom: 1px solid var(--line);
+  font: inherit; color: inherit; text-align: left;
+  cursor: pointer;
+}
+.ds-row:hover { background: var(--surface); }
+.ds-row__avatar {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--tint-green); color: var(--green-900);
+  font-weight: var(--weight-bold); font-size: var(--text-lg);
+}
+.ds-row__main { flex: 1; min-width: 0; }
+.ds-row__name { font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.ds-row__meta { font-size: var(--text-sm); color: var(--ink-soft); }
+.ds-row__right { text-align: right; flex: none; }
+.ds-row__bal { font-size: var(--num-lg); }
+
+/* ---- balance chip -------------------------------------------------------- */
+.ds-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  background: var(--surface-sunk); color: var(--ink-soft);
+  white-space: nowrap;
+}
+.ds-chip--credit { background: var(--tint-green); color: var(--green-900); }   /* money in / settled */
+.ds-chip--due    { background: var(--tint-saffron); color: var(--saffron-700); }
+.ds-chip--overdue{ background: var(--tint-red); color: var(--red-700); }       /* only true overdue */
+.ds-chip--dispute{ background: var(--tint-red); color: var(--red-700); border: 1px dashed var(--red-600); }
+
+/* ---- ageing badge: 0–7 neutral, 8–30 saffron, 31+ red --------------------- */
+.ds-age {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  background: var(--surface-sunk); color: var(--ink-soft);
+}
+.ds-age[data-age="new"]  { background: var(--surface-sunk); color: var(--ink-soft); }
+.ds-age[data-age="warm"] { background: var(--tint-saffron); color: var(--saffron-700); }
+.ds-age[data-age="late"] { background: var(--tint-red); color: var(--red-700); }
+
+/* ---- bottom bar ---------------------------------------------------------- */
+.ds-bar {
+  position: sticky; bottom: 0;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  z-index: 10;
+}
+.ds-bar button {
+  min-height: var(--tap-min);
+  background: transparent; border: none; font: inherit;
+  font-size: var(--text-xs); color: var(--ink-soft);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  cursor: pointer; border-radius: var(--radius-md);
+}
+.ds-bar button[aria-current="page"] { color: var(--green-700); font-weight: var(--weight-bold); }
+.ds-bar svg { width: 22px; height: 22px; }
+.ds-bar__mic {
+  justify-self: center; margin-top: calc(-1 * var(--space-6));
+}
+.ds-bar__mic .ds-mic { width: 60px; height: 60px; border: 4px solid var(--surface); }
+.ds-bar__mic .ds-mic svg { width: 28px; height: 28px; }
+/* the bar's generic `button` rule would otherwise flatten the mic */
+.ds-bar button.ds-mic { background: var(--saffron-500); color: #2A1600; }
+.ds-bar__mic span { font-size: var(--text-xs); }
+
+/* ---- bottom sheet -------------------------------------------------------- */
+.ds-veil { position: fixed; inset: 0; background: #17231E66; display: grid; align-items: end; z-index: 40; }
+.ds-sheet {
+  background: var(--surface);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--shadow-sheet);
+  padding: var(--space-3) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+  max-height: 86vh; overflow: auto;
+  animation: ds-up var(--dur-base) var(--ease);
+}
+@keyframes ds-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ds-sheet__grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line-strong); margin: 0 auto var(--space-4); }
+
+/* ---- banners ------------------------------------------------------------- */
+.ds-banner {
+  display: flex; gap: var(--space-2); align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.ds-banner--info    { background: var(--tint-green); border-color: var(--green-200); color: var(--green-900); }
+.ds-banner--offline { background: var(--surface-sunk); border-color: var(--line-strong); color: var(--ink); }
+.ds-banner--warn    { background: var(--tint-saffron); border-color: var(--saffron-200); color: var(--saffron-700); }
+.ds-banner--danger  { background: var(--tint-red); border-color: var(--red-200); color: var(--red-700); }
+
+/* ---- toast --------------------------------------------------------------- */
+.ds-toast {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--space-2);
+  background: var(--surface-ink); color: var(--ink-invert);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm); font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-card); z-index: 60;
+  animation: ds-toast-in var(--dur-base) var(--ease);
+}
+.ds-toast button {
+  background: none; border: none; font: inherit; font-weight: var(--weight-bold);
+  color: var(--saffron-200); padding: 0 0 0 var(--space-2); cursor: pointer;
+}
+@keyframes ds-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---- loading / empty ----------------------------------------------------- */
+.ds-skeleton {
+  background: linear-gradient(90deg, var(--surface-sunk) 25%, #EDE7D8 37%, var(--surface-sunk) 63%);
+  background-size: 400% 100%;
+  animation: ds-shimmer 1.4s ease infinite;
+  border-radius: var(--radius-sm);
+  height: 14px;
+}
+@keyframes ds-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+
+.ds-empty { text-align: center; padding: var(--space-7) var(--space-4); color: var(--ink-soft); }
+.ds-empty svg { width: 56px; height: 56px; color: var(--line-strong); margin-bottom: var(--space-3); }
+.ds-empty h3 { color: var(--ink); margin-bottom: var(--space-2); }
+
+/* ---- money hero ---------------------------------------------------------- */
+.ds-hero {
+  background: var(--surface-ink); color: var(--ink-invert);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+}
+.ds-hero .muted { color: var(--ink-invert-soft); }
+.ds-hero .ds-chip { background: #FFFFFF1A; color: var(--ink-invert); }
+
+/* ---- rows of labels/values (audit trail) --------------------------------- */
+.ds-kv { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-4); }
+.ds-kv dt { color: var(--ink-soft); font-size: var(--text-sm); }
+.ds-kv dd { margin: 0; text-align: right; font-weight: var(--weight-bold); }
+
+/* ---- timeline (audit trail) ---------------------------------------------- */
+.ds-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--space-5); position: relative; }
+.ds-timeline::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+.ds-timeline li { position: relative; padding: 0 0 var(--space-5) 0; }
+.ds-timeline li::before {
+  content: ""; position: absolute; left: calc(-1 * var(--space-5) + 2px); top: 6px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--green-700);
+}
+.ds-timeline li[data-kind="edit"]::before { border-color: var(--saffron-600); }
+.ds-timeline li[data-kind="delete"]::before { border-color: var(--ink-faint); }

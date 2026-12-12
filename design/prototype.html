@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khatha-Sathi — clickable prototype (Phase 2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  body { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #E9E4D8; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 460px; }
+
+  /* prototype chrome, not part of the product */
+  .dev { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
+         font-size: 12px; color: #4E5F55; }
+  .dev b { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; margin-right: 2px; }
+  .dev button, .dev select {
+    font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid #CFC6B2; background: #FFFDF8; color: #17231E;
+  }
+  .dev button[aria-pressed="true"] { background: #175C43; border-color: #175C43; color: #fff; }
+  .hint { font-size: 12.5px; color: #4E5F55; text-align: center; max-width: 44ch; }
+
+  .phone {
+    position: relative; width: 100%; height: min(820px, 88vh); background: var(--bg);
+    border: 10px solid #17231E; border-radius: 40px; overflow: hidden;
+    box-shadow: 0 30px 60px #17231E33;
+  }
+  .phone__screen { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .phone__screen::-webkit-scrollbar { width: 0; }
+
+  .top { display: flex; align-items: center; gap: 12px; padding: 16px 18px 8px; }
+  .top h1 { font-size: var(--text-xl); }
+  .top__spacer { flex: 1; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line);
+             background: var(--surface); display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+  .iconbtn svg { width: 22px; height: 22px; }
+
+  .body { padding: 8px 18px 110px; display: flex; flex-direction: column; gap: 16px; }
+  .body--flush { padding: 8px 0 110px; }
+
+  .hero { background: var(--surface-ink); color: var(--ink-invert); border-radius: var(--radius-xl);
+          padding: 20px; display: flex; flex-direction: column; gap: 4px; }
+  .hero .num--hero { color: #fff; }
+  .hero__meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .hero__meta .ds-chip { background: #FFFFFF1A; color: var(--ink-invert); }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .action { min-height: 64px; border-radius: var(--radius-lg); border: 1px solid var(--line);
+            background: var(--surface); font: inherit; font-weight: 700; font-size: var(--text-base);
+            display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+            padding: 10px 14px; gap: 2px; cursor: pointer; text-align: left; color: var(--ink); }
+  .action small { font-weight: 400; font-size: var(--text-xs); color: var(--ink-soft); }
+  .action--in { border-color: var(--green-200); background: var(--tint-green); }
+
+  .section-h { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+  .section-h h2 { font-size: var(--text-base); color: var(--ink-soft); font-weight: 600; }
+
+  .list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+  .list .ds-row:last-child { border-bottom: none; }
+
+  .filters { display: flex; gap: 8px; }
+  .filters button { font: inherit; font-size: var(--text-sm); padding: 6px 14px; border-radius: 999px;
+                    border: 1px solid var(--line); background: transparent; color: var(--ink-soft); cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+
+  .voice { background: #17231E; color: #F7F4EC; flex: 1; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
+  .voice h2 { color: #fff; font-size: var(--text-xl); }
+  .voice .transcript { font-size: var(--text-lg); color: #E7E2D6; max-width: 26ch; min-height: 3.2em; }
+  .voice .ds-mic { width: 88px; height: 88px; }
+  .voice .ds-mic svg { width: 40px; height: 40px; }
+  .wave { display: flex; align-items: center; gap: 4px; height: 64px; }
+  .wave i { width: 4px; border-radius: 2px; background: var(--saffron-500); height: 12px;
+            animation: wv 900ms ease-in-out infinite alternate; }
+  .wave i:nth-child(2n) { animation-duration: 700ms; }
+  .wave i:nth-child(3n) { animation-duration: 1100ms; }
+  @keyframes wv { from { height: 8px; opacity: .5; } to { height: 46px; opacity: 1; } }
+  .voice--thinking .wave { visibility: hidden; }
+
+  .sheetwrap { position: absolute; inset: 0; background: #17231E77; display: grid; align-items: end; z-index: 50; }
+  .sheetwrap .ds-sheet { width: 100%; max-width: 430px; margin: 0 auto; }
+  .opt { width: 100%; text-align: left; font: inherit; font-size: var(--text-lg); padding: 14px 8px;
+         border: none; border-bottom: 1px solid var(--line); background: none; cursor: pointer; }
+  .opt:last-child { border-bottom: none; }
+  .opt small { color: var(--ink-soft); font-size: var(--text-sm); }
+
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong);
+                    background: var(--surface); font: inherit; font-size: var(--text-lg); cursor: pointer; }
+
+  .saved { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+           padding: 32px; text-align: center; }
+  .saved__tick { width: 92px; height: 92px; border-radius: 50%; background: var(--tint-green); color: var(--green-700);
+                 display: grid; place-items: center; }
+  .saved__tick svg { width: 48px; height: 48px; }
+
+  .answer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+            padding: 18px; box-shadow: var(--shadow-card); }
+  .askbox { display: flex; gap: 10px; align-items: center; }
+  .askbox input { flex: 1; min-height: 52px; border-radius: var(--radius-pill); border: 1px solid var(--line);
+                  background: var(--surface); padding: 0 18px; font: inherit; font-size: var(--text-base); color: var(--ink); }
+  .askbox input:focus { outline: 3px solid var(--green-700); outline-offset: 1px; }
+
+  .detail-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .detail-actions button { min-height: 56px; border-radius: var(--radius-md); border: 1px solid var(--line);
+                           background: var(--surface); font: inherit; font-weight: 600; font-size: var(--text-sm);
+                           cursor: pointer; color: var(--ink); }
+
+  .rowbtn { display: flex; width: 100%; justify-content: space-between; gap: 12px; align-items: center;
+            background: var(--surface); border: none; border-bottom: 1px solid var(--line);
+            padding: 14px 6px; font: inherit; cursor: pointer; color: var(--ink); text-align: left; }
+  .rowbtn:last-child { border-bottom: none; }
+  .rowbtn small { display: block; color: var(--ink-soft); font-size: var(--text-sm); }
+
+  .settings-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+  .switch { position: relative; width: 52px; height: 30px; border-radius: 999px; background: var(--line-strong);
+            border: none; cursor: pointer; flex: none; }
+  .switch[aria-checked="true"] { background: var(--green-700); }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+                   background: #fff; transition: transform var(--dur-fast) var(--ease); }
+  .switch[aria-checked="true"]::after { transform: translateX(22px); }
+
+  .toastwrap { position: absolute; left: 0; right: 0; bottom: 92px; display: flex; justify-content: center; z-index: 60; pointer-events: none; }
+  .toastwrap .ds-toast { position: static; transform: none; pointer-events: auto; }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 460px) {
+    body { padding: 0; background: var(--bg); }
+    .dev, .hint { display: none; }
+    .phone { height: 100vh; border: none; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="dev" aria-label="Prototype controls">
+    <b>prototype</b>
+    <button data-lang="kn">ಕನ್ನಡ</button>
+    <button data-lang="hi">हिंदी</button>
+    <button data-lang="en">English</button>
+    <button id="big" aria-pressed="false" title="Large text / low-literacy mode">Aa+</button>
+    <button id="mute" aria-pressed="false" title="Sound cues">🔊</button>
+    <select id="states" aria-label="Jump to a state">
+      <option value="">States…</option>
+      <option value="listening">Listening</option>
+      <option value="thinking">Thinking</option>
+      <option value="error">Mic error</option>
+      <option value="ambiguous">Two customers</option>
+      <option value="empty">Empty home</option>
+      <option value="offline">Offline</option>
+      <option value="saved">Saved</option>
+      <option value="reset">Reset demo</option>
+    </select>
+  </div>
+
+  <div class="phone">
+    <div class="phone__screen" id="screen" aria-live="polite"></div>
+    <div class="toastwrap" id="toasts"></div>
+  </div>
+
+  <p class="hint">Clickable prototype: the mic, saving, undo, the two-customer question and the balance answer all work.
+    Nothing leaves this page. Screens map to <code>design/wireframes.html</code>.</p>
+</div>
+
+<script>
+/* ============================================================
+   Tiny state machine. No framework, no build step, no storage.
+   ============================================================ */
+
+const LANGS = { kn: 'kn-IN', hi: 'hi-IN', en: 'en-IN' };
+const FALLBACK_TEXT = {
+  total:   { kn: 'ಒಟ್ಟು ಬಾಕಿ', hi: 'Kul baaki', en: 'Total due' },
+  debtors: { kn: 'ಗ್ರಾಹಕರು', hi: 'customers', en: 'customers' },
+  add:     { kn: 'ಉಧಾರ', hi: 'Udhaar diya', en: 'Gave credit' },
+  paid:    { kn: 'ಜಮಾ', hi: 'Paisa mila', en: 'Received' },
+  people:  { kn: 'ಗ್ರಾಹಕರು', hi: 'Log', en: 'Customers' },
+  ask:     { kn: 'ಕೇಳಿ', hi: 'Poochho', en: 'Ask' },
+  more:    { kn: 'ಇನ್ನಷ್ಟು', hi: 'Aur', en: 'More' },
+  home:    { kn: 'ಮುಖಪುಟ', hi: 'Ghar', en: 'Home' },
+  save:    { kn: 'ಉಳಿಸಿ', hi: 'Save', en: 'Save' },
+  cancel:  { kn: 'ಬೇಡ', hi: 'Cancel', en: 'Cancel' },
+  undo:    { kn: 'ರದ್ದು', hi: 'Undo', en: 'Undo' },
+  listen:  { kn: 'ಹೇಳಿ…', hi: 'Boliye…', en: 'Go ahead…' },
+  thinking:{ kn: 'ಒಂದು ಕ್ಷಣ…', hi: 'Ek second…', en: 'One second…' },
+  heard:   { kn: 'ಕೇಳಿಸಿತು', hi: 'Suna', en: 'Heard' },
+  cust:    { kn: 'ಗ್ರಾಹಕ', hi: 'Customer', en: 'Customer' },
+  amount:  { kn: 'ಮೊತ್ತ', hi: 'Amount', en: 'Amount' },
+  type:    { kn: 'ರೀತಿ', hi: 'Type', en: 'Type' },
+  udhaar:  { kn: 'ಉಧಾರ', hi: 'Udhaar', en: 'Credit' },
+  jama:    { kn: 'ಜಮಾ', hi: 'Jama', en: 'Paid' },
+  saved:   { kn: 'ಉಳಿಸಲಾಗಿದೆ', hi: 'Save ho gaya', en: 'Saved' },
+  balNow:  { kn: 'ಈಗ ಬಾಕಿ', hi: 'Ab baaki', en: 'Balance now' },
+  emptyT:  { kn: 'ಇನ್ನೂ ಯಾವುದೇ ಉಧಾರ ಇಲ್ಲ', hi: 'Abhi koi udhaar nahi', en: 'No credit yet' },
+  emptyB:  { kn: 'ಮೈಕ್ ಒತ್ತಿ ಹೇಳಿ:', hi: 'Mic dabayein aur bolein:', en: 'Tap the mic and say:' },
+  offline: { kn: 'ಆಫ್‌ಲೈನ್ — ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತಿದೆ', hi: 'Offline — phone par save ho raha hai', en: 'Offline — saving on this phone' },
+  ambig:   { kn: 'ಎರಡು ಹೆಸರು ಹೊಂದುತ್ತವೆ', hi: 'Do naam milte hain', en: 'Two names match' },
+  choose:  { kn: 'ಯಾರು?', hi: 'Kis ka?', en: 'Which one?' },
+  hist:    { kn: 'ಬದಲಾವಣೆ', hi: 'History', en: 'History' },
+  answer:  { kn: 'ಉತ್ತರ', hi: 'Jawab', en: 'Answer' },
+  stmt:    { kn: 'ಹೇಳಿಕೆ', hi: 'Statement', en: 'Statement' },
+  newCust: { kn: 'ಹೊಸ ಗ್ರಾಹಕ', hi: 'Naya customer', en: 'New customer' },
+  offlineSave: { kn: 'ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ', hi: 'Offline me save hua', en: 'Saved offline' },
+  restored:    { kn: 'ಮರಳಿಸಲಾಗಿದೆ', hi: 'Wapas aa gaya', en: 'Restored' }
+};
+
+const state = {
+  lang: 'hi',
+  big: false,
+  mute: false,
+  offline: false,
+  screen: 'onboarding',
+  consent: true,
+  filter: 'all',
+  draft: null,
+  answer: null,
+  query: '',
+  detail: null,
+  audit: null,
+  lastAdded: null,
+  heard: '',
+  customers: ['Ramesh', 'Shanti', 'Shanta', 'Lakshmi', 'Ganesh', 'Meena'],
+  entries: [
+    { id: 1, customer: 'Ramesh', amount: 500, type: 'udhaar', note: 'Voice entry', ts: daysAgo(5), history: [{ at: daysAgo(5), kind: 'create', text: '₹500 udhaar likha (voice)' }] },
+    { id: 2, customer: 'Shanti', amount: 2500, type: 'udhaar', note: 'Voice entry', ts: daysAgo(18), history: [
+      { at: daysAgo(18), kind: 'create', text: '₹2,000 udhaar likha (voice)' },
+      { at: daysAgo(17), kind: 'edit', text: 'Amount ₹2,000 → ₹2,500 (shopkeeper ne sudhara)' },
+      { at: daysAgo(4), kind: 'reminder', text: 'Reminder bheja (WhatsApp)' }
+    ] },
+    { id: 3, customer: 'Lakshmi', amount: 1200, type: 'udhaar', note: 'Atta, tel', ts: daysAgo(41), history: [{ at: daysAgo(41), kind: 'create', text: '₹1,200 udhaar likha (voice)' }] },
+    { id: 4, customer: 'Meena', amount: 150, type: 'udhaar', note: 'Voice entry', ts: daysAgo(2), history: [{ at: daysAgo(2), kind: 'create', text: '₹150 udhaar likha (voice)' }] },
+    { id: 5, customer: 'Ganesh', amount: 200, type: 'udhaar', note: 'Voice entry', ts: daysAgo(10), history: [{ at: daysAgo(10), kind: 'create', text: '₹200 udhaar likha (voice)' }] },
+    { id: 6, customer: 'Ganesh', amount: 200, type: 'payment', note: 'Cash payment', ts: daysAgo(3), history: [{ at: daysAgo(3), kind: 'create', text: '₹200 jama likha' }] },
+    { id: 7, customer: 'Ramesh', amount: 160, type: 'payment', note: 'Cash payment', ts: daysAgo(1), history: [{ at: daysAgo(1), kind: 'create', text: '₹160 jama likha' }] }
+  ]
+};
+
+function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.getTime(); }
+const t = (k) => (FALLBACK_TEXT[k] || {})[state.lang] || (FALLBACK_TEXT[k] || {}).en || k;
+const money = (n) => '₹' + Math.round(Math.abs(n)).toLocaleString('en-IN');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bal = (name) => state.entries.filter((e) => e.customer === name)
+  .reduce((n, e) => n + (e.type === 'udhaar' ? e.amount : -e.amount), 0);
+const positives = () => state.customers.map((n) => ({ name: n, balance: bal(n) }))
+  .filter((c) => c.balance !== 0).sort((a, b) => b.balance - a.balance);
+const totalDue = () => positives().filter((c) => c.balance > 0).reduce((n, c) => n + c.balance, 0);
+const ageDays = (name) => {
+  const rows = state.entries.filter((e) => e.customer === name && e.type === 'udhaar');
+  if (!rows.length) return 0;
+  return Math.floor((Date.now() - Math.min(...rows.map((r) => r.ts))) / 86400000);
+};
+const ageChip = (d) => `<span class="ds-age" data-age="${d > 30 ? 'late' : d > 7 ? 'warm' : 'new'}">${d} din</span>`;
+const initial = (n) => n.slice(0, 1).toUpperCase();
+
+/* ---------- sound: two cues only, generated, no assets ---------- */
+let audioCtx = null;
+function cue(kind) {
+  if (state.mute) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const notes = kind === 'ok' ? [660, 880] : [220];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = kind === 'ok' ? 'sine' : 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.16);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.2);
+    });
+    if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 12 : [18, 40, 18]);
+  } catch { /* audio blocked until first gesture: fine */ }
+}
+function say(text) {
+  if (state.mute || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = LANGS[state.lang];
+  u.rate = 0.95;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+/* ---------- toast ---------- */
+let toastTimer = null;
+function toast(text, actionLabel, action) {
+  const host = document.getElementById('toasts');
+  host.innerHTML = `<div class="ds-toast" role="status">${esc(text)}${actionLabel ? `<button id="toastAction">${esc(actionLabel)}</button>` : ''}</div>`;
+  if (actionLabel) host.querySelector('#toastAction').onclick = () => { host.innerHTML = ''; action?.(); };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { host.innerHTML = ''; }, 5000);
+}
+
+/* ---------- render ---------- */
+const screenEl = () => document.getElementById('screen');
+
+function render() {
+  const el = screenEl();
+  el.innerHTML = screens[state.screen]();
+  el.scrollTop = state.keepScroll ? el.scrollTop : 0;
+  bind(el);
+}
+
+function bind(root) {
+  root.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  root.querySelectorAll('[data-intent]').forEach((b) => (b.onclick = () => startVoice(b.dataset.intent)));
+  root.querySelectorAll('[data-filter]').forEach((b) => (b.onclick = () => { state.filter = b.dataset.filter; render(); }));
+  root.querySelectorAll('[data-customer]').forEach((b) => (b.onclick = () => openDetail(b.dataset.customer)));
+  root.querySelectorAll('[data-entry]').forEach((b) => (b.onclick = () => { state.audit = Number(b.dataset.entry); go('audit'); }));
+  const nameBtn = root.querySelector('#changeName');
+  if (nameBtn) nameBtn.onclick = pickName;
+  root.querySelectorAll('[data-bump]').forEach((b) => (b.onclick = () => {
+    state.draft.amount = Math.max(10, state.draft.amount + Number(b.dataset.bump));
+    render();
+  }));
+  const save = root.querySelector('#saveEntry');
+  if (save) save.onclick = saveEntry;
+  const undo = root.querySelector('#undoEntry');
+  if (undo) undo.onclick = undoEntry;
+  const askForm = root.querySelector('#askForm');
+  if (askForm) askForm.onsubmit = (e) => { e.preventDefault(); askRoot(root.querySelector('#askInput').value); };
+  root.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => { state.query = b.dataset.ask; state.answer = answerFor(b.dataset.ask); render(); }));
+  root.querySelectorAll('[data-switch]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.switch;
+    state[k] = !state[k];
+    if (k === 'big') document.documentElement.toggleAttribute('data-large', state.big);
+    render();
+  }));
+  const langRow = root.querySelector('#langRow');
+  if (langRow) langRow.querySelectorAll('button').forEach((b) => (b.onclick = () => { state.lang = b.dataset.lang; render(); }));
+  const consent = root.querySelector('#consent');
+  if (consent) consent.onclick = () => { state.consent = !state.consent; render(); };
+  const speakBtn = root.querySelector('#speakAnswer');
+  if (speakBtn) speakBtn.onclick = () => { say(state.answer.line); toast('Bol raha hoon…'); };
+  const shareAnswer = root.querySelector('#shareAnswer');
+  if (shareAnswer) shareAnswer.onclick = () => toast('Statement share (prototype)');
+  const shareStatement = root.querySelector('#shareStatement');
+  if (shareStatement) shareStatement.onclick = () => toast(t('stmt') + ' — share sheet (prototype)');
+  root.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => toast(b.dataset.say)));
+  root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
+    state.lang = b.dataset.lang;
+    document.documentElement.lang = state.lang;
+    render();
+  }));
+  const start = root.querySelector('#start');
+  if (start) start.onclick = () => { if (state.consent) { state.screen = 'home'; cue('ok'); render(); } };
+}
+
+function go(screen, opts = {}) {
+  clearTimeout(voiceTimer);
+  state.screen = screen;
+  state.keepScroll = Boolean(opts.keepScroll);
+  render();
+}
+
+/* ---------- screens ---------- */
+const screens = {};
+
+screens.onboarding = () => `
+  <div class="body" style="padding-top:48px;gap:24px;flex:1;justify-content:center">
+    <div style="text-align:center">
+      <div style="width:64px;height:64px;border-radius:18px;background:var(--green-700);color:#fff;display:grid;place-items:center;margin:0 auto 16px;font-size:26px;font-weight:700">₹</div>
+      <h1 style="font-size:var(--text-2xl)">Khatha-Sathi</h1>
+      <p class="muted" style="margin-top:6px">Udhaar likho, bolkar.</p>
+    </div>
+
+    <div>
+      <p class="small muted" style="margin-bottom:8px">Bhasha / ಭಾಷೆ / Language</p>
+      <div id="langRow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        ${['kn', 'hi', 'en'].map((l) => `<button class="ds-btn" data-lang="${l}" style="${state.lang === l ? 'background:var(--green-700);color:#fff;border-color:var(--green-700)' : 'border-color:var(--line)'}">${l === 'kn' ? 'ಕನ್ನಡ' : l === 'hi' ? 'हिंदी' : 'English'}</button>`).join('')}
+      </div>
+    </div>
+
+    <button id="consent" class="rowbtn" style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;align-items:flex-start">
+      <span style="display:flex;gap:10px;align-items:flex-start">
+        <span style="width:24px;height:24px;border-radius:6px;border:2px solid ${state.consent ? 'var(--green-700)' : 'var(--line-strong)'};background:${state.consent ? 'var(--green-700)' : 'transparent'};color:#fff;display:grid;place-items:center;flex:none;font-size:14px">${state.consent ? '✓' : ''}</span>
+        <span>Meri dukaan ka khata is phone par rahega. Backup mera, aur main kabhi bhi mita sakta hoon.</span>
+      </span>
+    </button>
+
+    <button id="start" class="ds-btn ds-btn--primary ds-btn--block" style="min-height:56px;font-size:var(--text-lg)" ${state.consent ? '' : 'disabled'}>Shuru karein</button>
+    <p class="tiny faint" style="text-align:center">Koi account nahi, koi OTP nahi. Data is phone par.</p>
+  </div>`;
+
+screens.home = () => {
+  const rows = positives().filter((c) => state.filter === 'all' || (state.filter === 'overdue' ? ageDays(c.name) > 7 : false));
+  const n = positives().filter((c) => c.balance > 0).length;
+  return `
+  ${state.offline ? `<div style="padding:12px 18px 0"><div class="ds-banner ds-banner--offline"><b>⌁</b><span>${t('offline')}</span></div></div>` : ''}
+  <div class="top"><h1>${t('home')}</h1><div class="top__spacer"></div>
+    <button class="iconbtn" data-go="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.5L5 11a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h5l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.5-2-1.5a7 7 0 0 0 .1-1Z"/></svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="hero">
+      <span class="small" style="opacity:.75">${t('total')}</span>
+      <span class="num num--hero">${money(totalDue())}</span>
+      <div class="hero__meta"><span class="ds-chip">${n} ${t('debtors')}</span><span class="ds-chip">${t('balNow')} · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="action" data-intent="udhaar">${t('add')}<small>“Ramesh ka 340 udhaar”</small></button>
+      <button class="action action--in" data-intent="paid">${t('paid')}<small>“Lakshmi ne 200 diye”</small></button>
+    </div>
+
+    <div class="section-h"><h2>${t('people')}</h2>
+      <div class="filters">
+        <button data-filter="all" aria-pressed="${state.filter === 'all'}">Sab</button>
+        <button data-filter="overdue" aria-pressed="${state.filter === 'overdue'}">Purana</button>
+      </div>
+    </div>
+
+    ${rows.length ? `<div class="list">${rows.map((c) => `
+      <button class="ds-row" data-customer="${esc(c.name)}">
+        <span class="ds-row__avatar">${initial(c.name)}</span>
+        <span class="ds-row__main"><span class="ds-row__name">${esc(c.name)}</span><br>
+          <span class="ds-row__meta">${ageDays(c.name)} din · ${c.balance > 0 ? t('udhaar') : t('jama')}</span></span>
+        <span class="ds-row__right"><span class="ds-row__bal num" style="${c.balance > 0 && ageDays(c.name) > 30 ? 'color:var(--red-700)' : ''}">${money(c.balance)}</span><br>${ageChip(ageDays(c.name))}</span>
+      </button>`).join('')}</div>` : `
+      <div class="ds-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h13l3 3v13H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        <h3>${t('emptyT')}</h3><p class="small">${t('emptyB')}<br>“Ramesh ka teen sau udhaar”</p>
+      </div>`}
+  </div>
+  ${bar('home')}`;
+};
+
+screens.customers = () => {
+  const rows = positives();
+  return `
+  <div class="top"><h1>${t('people')}</h1></div>
+  <div class="body">
+    <div class="filters">
+      <button data-filter="all" aria-pressed="${state.filter === 'all'}">Sab</button>
+      <button data-filter="overdue" aria-pressed="${state.filter === 'overdue'}">8+ din</button>
+    </div>
+    <div class="list">
+      ${rows.map((c) => `
+      <button class="ds-row" data-customer="${esc(c.name)}">
+        <span class="ds-row__avatar">${initial(c.name)}</span>
+        <span class="ds-row__main"><span class="ds-row__name">${esc(c.name)}</span><br>
+          <span class="ds-row__meta">${state.entries.filter((e) => e.customer === c.name).length} entries</span></span>
+        <span class="ds-row__right"><span class="ds-row__bal num">${money(c.balance)}</span><br>${ageChip(ageDays(c.name))}</span>
+      </button>`).join('')}
+      <button class="ds-row" data-intent="udhaar"><span class="ds-row__avatar" style="background:var(--surface-sunk)">+</span><span class="ds-row__main"><span class="ds-row__name">${t('newCust')}</span><br><span class="ds-row__meta">Bolkar add karein</span></span></button>
+    </div>
+  </div>
+  ${bar('customers')}`;
+};
+
+screens.detail = () => {
+  const name = state.detail;
+  const b = bal(name);
+  const mine = state.entries.filter((e) => e.customer === name).sort((a, z) => z.ts - a.ts);
+  return `
+  <div class="top">
+    <button class="iconbtn" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 style="font-size:var(--text-lg)">${esc(name)}</h1>
+  </div>
+  <div class="body">
+    <div class="hero">
+      <span class="small" style="opacity:.75">${t('balNow')}</span>
+      <span class="num num--xl">${money(b)}</span>
+      <div class="hero__meta">${ageChip(ageDays(name))}${Math.abs(b) > 2000 ? '<span class="ds-chip">Zyada baaki</span>' : ''}</div>
+    </div>
+    <div class="detail-actions">
+      <button data-intent="udhaar">+ ${t('udhaar')}</button>
+      <button data-intent="paid">✓ ${t('jama')}</button>
+      <button data-go="auditCustomer">${t('hist')}</button>
+    </div>
+    <div class="section-h"><h2>Entries</h2><span class="small muted">${mine.length}</span></div>
+    <div class="list">
+      ${mine.map((e) => `
+        <button class="rowbtn" data-entry="${e.id}">
+          <span><b>${e.type === 'udhaar' ? '−' : '+'} ${money(e.amount)}</b><small>${new Date(e.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${esc(e.note)}</small></span>
+          <span class="ds-chip ${e.type === 'udhaar' ? 'ds-chip--due' : 'ds-chip--credit'}">${e.type === 'udhaar' ? t('udhaar') : t('jama')}</span>
+        </button>`).join('')}
+    </div>
+    <button class="ds-btn ds-btn--ghost ds-btn--block" id="shareStatement">${t('stmt')} · WhatsApp / PDF</button>
+  </div>
+  ${bar('customers')}`;
+};
+
+screens.auditCustomer = () => {
+  const name = state.detail;
+  const mine = state.entries.filter((e) => e.customer === name).sort((a, z) => z.ts - a.ts);
+  return `
+  <div class="top">
+    <button class="iconbtn" data-go="detail" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 style="font-size:var(--text-lg)">${t('hist')} · ${esc(name)}</h1>
+  </div>
+  <div class="body">
+    ${mine.map((e) => `<div class="list" style="padding:14px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${e.type === 'udhaar' ? '−' : '+'} ${money(e.amount)}</b><span class="small muted">${new Date(e.ts).toLocaleDateString('en-IN')}</span></div>
+      <ul class="ds-timeline">
+        ${e.history.map((h) => `<li data-kind="${h.kind}"><b class="small">${esc(h.text)}</b><br><span class="tiny muted">${new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></li>`).join('')}
+      </ul>
+    </div>`).join('')}
+    <p class="small muted">Har badlav ka record. Customer se jhagda ho to yahi dikhayein.</p>
+  </div>
+  ${bar('customers')}`;
+};
+
+screens.audit = () => {
+  const e = state.entries.find((x) => x.id === state.audit);
+  if (!e) return screens.home();
+  return `
+  <div class="top"><button class="iconbtn" data-go="detail" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 style="font-size:var(--text-lg)">${t('hist')}</h1></div>
+  <div class="body">
+    <div class="hero"><span class="small" style="opacity:.75">${esc(e.customer)}</span>
+      <span class="num num--xl">${e.type === 'udhaar' ? '−' : '+'} ${money(e.amount)}</span>
+      <div class="hero__meta"><span class="ds-chip">${esc(e.note || '')}</span></div></div>
+    <ul class="ds-timeline" style="margin-top:6px">
+      ${e.history.map((h) => `<li data-kind="${h.kind}"><b class="small">${esc(h.text)}</b><br><span class="tiny muted">${new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></li>`).join('')}
+    </ul>
+    <div class="ds-banner ds-banner--info"><b>✓</b><span>Yeh entry kabhi chup-chaap nahi badalti. Har change ka record.</span></div>
+  </div>`;
+};
+
+screens.ask = () => `
+  <div class="top"><h1>${t('ask')}</h1></div>
+  <div class="body">
+    <form class="askbox" id="askForm">
+      <input id="askInput" placeholder="${state.lang === 'kn' ? 'ರಮೇಶನ ಬಾಕಿ ಎಷ್ಟು?' : state.lang === 'en' ? 'How much does Ramesh owe?' : 'Ramesh ka kitna baaki?'}" value="${esc(state.query)}" aria-label="Question">
+      <button class="ds-mic" data-state="idle" type="submit" aria-label="Ask by voice" style="width:52px;height:52px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg></button>
+    </form>
+    <div class="filters" style="flex-wrap:wrap">
+      ${['Ramesh', 'Shanti', 'Lakshmi'].map((n) => `<button data-ask="${n}" style="border-radius:999px">${n} ka kitna?</button>`).join('')}
+      <button data-ask="total" style="border-radius:999px">Aaj ka total?</button>
+    </div>
+    ${state.answer ? `<div class="answer">
+      <span class="small muted">${t('answer') || 'Jawab'}</span>
+      <div class="num num--xl" style="margin:6px 0">${money(state.answer.amount)}</div>
+      <p class="small muted">${esc(state.answer.line)}</p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="ds-btn ds-btn--ghost" style="flex:1" id="shareAnswer">${t('stmt')}</button>
+        <button class="ds-btn ds-btn--primary" style="flex:1" id="speakAnswer">🔊 Sunao</button>
+      </div>
+    </div>` : `<div class="ds-empty"><h3>Poochhein, ya likhein</h3><p class="small">“Ramesh ka kitna baaki hai?”<br>“Aaj ka total?”</p></div>`}
+  </div>
+  ${bar('ask')}`;
+
+screens.settings = () => `
+  <div class="top"><button class="iconbtn" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 style="font-size:var(--text-lg)">Settings</h1></div>
+  <div class="body">
+    <div class="settings-list">
+      <div class="rowbtn" style="cursor:default"><span>Bhasha<small>Kannada / Hindi / English</small></span>
+        <span style="display:flex;gap:6px">${['kn', 'hi', 'en'].map((l) => `<button class="ds-btn" data-lang="${l}" style="min-height:34px;padding:0 10px;font-size:13px;${state.lang === l ? 'background:var(--green-700);color:#fff' : 'border:1px solid var(--line)'}">${l.toUpperCase()}</button>`).join('')}</span>
+      </div>
+      <div class="rowbtn" style="cursor:default"><span>Bada text<small>Icons + audio, badi likhai</small></span>
+        <button class="switch" data-switch="big" aria-checked="${state.big}"></button></div>
+      <div class="rowbtn" style="cursor:default"><span>Awaz<small>Read-back aur sound</small></span>
+        <button class="switch" data-switch="mute" aria-checked="${!state.mute}"></button></div>
+      <button class="rowbtn" data-say="Backup file ban gayi (prototype)"><span>Backup<small>JSON file, aapke paas</small></span><span class="ds-chip">Ab</span></button>
+      <button class="rowbtn" data-say="Privacy: data is phone par rehta hai"><span>Privacy<small>Kya save hota hai</small></span></button>
+      <button class="rowbtn" data-say="Reset ke liye 2 baar dabayein (prototype)"><span style="color:var(--red-700)">Sab mitao<small style="color:var(--red-700)">Customer + entries, hamesha ke liye</small></span></button>
+    </div>
+    <p class="tiny faint">Khatha-Sathi v0.2 prototype · no data leaves this page.</p>
+  </div>`;
+
+screens.voice = () => `
+  <div class="voice ${state.phase === 'thinking' ? 'voice--thinking' : ''}">
+    <span class="ds-chip" style="background:#FFFFFF14;color:#E7E2D6">${state.phase === 'thinking' ? t('thinking') : t('listen')}</span>
+    <div class="wave" aria-hidden="true">${Array.from({ length: 13 }, () => '<i></i>').join('')}</div>
+    <div class="transcript">${esc(state.heard || '')}</div>
+    <button class="ds-mic" data-state="${state.phase === 'thinking' ? 'thinking' : 'listening'}" aria-label="Stop">
+      <span class="ds-dots"><i></i><i></i><i></i></span>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg>
+    </button>
+    <button class="ds-btn" style="background:#FFFFFF14;color:#F7F4EC" onclick="go('home')">Ruk jao</button>
+  </div>`;
+
+screens.error = () => `
+  <div class="top"><button class="iconbtn" data-go="home" aria-label="Close">✕</button><h1 style="font-size:var(--text-lg)">Sun nahi paya</h1></div>
+  <div class="body" style="gap:20px">
+    <div class="ds-banner ds-banner--warn"><b>!</b><span>Mic se awaz nahi aayi. Fan ya shor ke paas zor se bolein, ya type karein.</span></div>
+    <div class="ds-confirm">
+      <p class="small muted" style="margin-bottom:10px">Type karke likhein</p>
+      <input class="askbox" style="min-height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;width:100%" placeholder="Ramesh ka 340 udhaar">
+      <div class="ds-confirm__actions"><button class="ds-btn">Cancel</button><button class="ds-btn ds-btn--primary" data-intent="udhaar">Aage</button></div>
+    </div>
+    <button class="ds-btn ds-btn--block" data-intent="udhaar">🎤 Phir se bolein</button>
+  </div>`;
+
+screens.confirm = () => {
+  const d = state.draft;
+  return `
+  <div class="top"><button class="iconbtn" data-go="home" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h1 style="font-size:var(--text-lg)">Sahi hai?</h1></div>
+  <div class="body">
+    ${d.ambiguous ? `<div class="ds-banner ds-banner--warn"><b>!</b><span>${t('ambig')} — <b>Shanti</b> ya <b>Shanta</b>? Jab tak chunein, save band hai.</span></div>` : ''}
+    <div class="ds-confirm">
+      <div class="ds-confirm__heard">“${esc(d.transcript)}”</div>
+      <div class="ds-confirm__row"><span class="ds-confirm__label">${t('cust')}</span>
+        <button id="changeName" class="ds-btn" style="min-height:40px;padding:0 14px;background:var(--surface-sunk);font-size:var(--text-base)">
+          ${d.ambiguous ? t('choose') : esc(d.customer)} ▾
+        </button></div>
+      <div class="ds-confirm__row"><span class="ds-confirm__label">${t('amount')}</span>
+        <span class="stepper"><button data-bump="-50" aria-label="minus 50">−</button><b class="num num--xl">${money(d.amount)}</b><button data-bump="50" aria-label="plus 50">+</button></span></div>
+      <div class="ds-confirm__row"><span class="ds-confirm__label">${t('type')}</span>
+        <span class="ds-chip ${d.type === 'udhaar' ? 'ds-chip--due' : 'ds-chip--credit'}">${d.type === 'udhaar' ? t('udhaar') : t('jama')}</span></div>
+      ${d.note ? `<div class="ds-confirm__row"><span class="ds-confirm__label">Note</span><span class="ds-confirm__value small">${esc(d.note)}</span></div>` : ''}
+      <div class="ds-confirm__actions">
+        <button class="ds-btn" data-go="home">${t('cancel')}</button>
+        <button class="ds-btn ds-btn--primary" id="saveEntry" ${d.ambiguous ? 'disabled' : ''}>${t('save')}</button>
+      </div>
+    </div>
+    <p class="small muted" style="text-align:center">Naam ya amount galat? Upar tap karein.</p>
+  </div>`;
+};
+
+screens.saved = () => {
+  const e = state.lastAdded;
+  return `
+  <div class="saved">
+    <div class="saved__tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12l5 5L20 6"/></svg></div>
+    <h1>${t('saved')}</h1>
+    <p style="font-size:var(--text-lg)"><b>${esc(e.customer)}</b> · ${e.type === 'udhaar' ? '+' : '−'}${money(e.amount)}</p>
+    <p class="muted">${t('balNow')}: <b class="num">${money(bal(e.customer))}</b></p>
+    <div style="display:flex;gap:10px;width:100%;margin-top:10px">
+      <button class="ds-btn" style="flex:1" id="undoEntry">${t('undo')}</button>
+      <button class="ds-btn ds-btn--primary" style="flex:1" data-go="home">Theek</button>
+    </div>
+    <p class="tiny faint">“${state.spoken}”</p>
+  </div>`;
+};
+
+/* ---------- bottom bar ---------- */
+function bar(active) {
+  const item = (key, screen, label, icon) => `
+    <button data-go="${screen}" ${active === key ? 'aria-current="page"' : ''}>${icon}${label}</button>`;
+  const icons = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8v10H3z"/></svg>',
+    customers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5"/></svg>',
+    ask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12Z"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.5L5 11a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h5l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.5-2-1.5a7 7 0 0 0 .1-1Z"/></svg>'
+  };
+  return `<nav class="ds-bar">
+    ${item('home', 'home', t('home'), icons.home)}
+    ${item('customers', 'customers', t('people'), icons.customers)}
+    <div class="ds-bar__mic"><button class="ds-mic" data-intent="udhaar" aria-label="${t('listen')}">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-2.6a6 6 0 0 1-5-5.9h2a4 4 0 0 0 8 0Z"/></svg>
+    </button></div>
+    ${item('ask', 'ask', t('ask'), icons.ask)}
+    ${item('settings', 'settings', t('more'), icons.settings)}
+  </nav>`;
+}
+
+/* ---------- voice flow ---------- */
+let voiceTimer = null;
+const UTTERANCES = {
+  udhaar: { kn: 'ರಮೇಶನಿಗೆ ಮುನ್ನೂರ ನಲವತ್ತು ಉಧಾರ', hi: 'Ramesh ka teen sau chaalis udhaar', en: 'Ramesh, three hundred forty credit' },
+  paid: { kn: 'ಲಕ್ಷ್ಮಿ ಇನ್ನೂರು ಕೊಟ್ಟರು', hi: 'Lakshmi ne do sau diye', en: 'Lakshmi paid two hundred' },
+  ambiguous: { kn: 'ಶಾಂತಿಗೆ ಇನ್ನೂರು ಉಧಾರ', hi: 'Shanti ka do sau udhaar', en: 'Shanti, two hundred credit' }
+};
+
+function startVoice(intent) {
+  state.phase = 'listening';
+  state.heard = '';
+  state.draft = null;
+  go('voice');
+  const text = UTTERANCES[intent === 'paid' ? 'paid' : intent === 'ambiguous' ? 'ambiguous' : 'udhaar'][state.lang];
+  // fake live transcript: reveal word by word, the way real ASR lands
+  const words = text.split(' ');
+  let i = 0;
+  clearInterval(state.wordTimer);
+  state.wordTimer = setInterval(() => {
+    if (i >= words.length) { clearInterval(state.wordTimer); return; }
+    state.heard = (state.heard + ' ' + words[i++]).trim();
+    if (state.screen === 'voice') screenEl().querySelector('.transcript').textContent = state.heard;
+  }, 140);
+
+  clearTimeout(voiceTimer);
+  voiceTimer = setTimeout(() => {
+    clearInterval(state.wordTimer);
+    state.phase = 'thinking';
+    if (state.screen === 'voice') render();
+    voiceTimer = setTimeout(() => {
+      if (state.screen !== 'voice') return;
+      const isPaid = intent === 'paid';
+      const ambiguous = intent === 'ambiguous';
+      state.draft = {
+        transcript: text,
+        customer: ambiguous ? 'Shanti' : isPaid ? 'Lakshmi' : 'Ramesh',
+        amount: ambiguous ? 200 : isPaid ? 200 : 340,
+        type: isPaid ? 'payment' : 'udhaar',
+        note: isPaid ? 'Cash payment' : 'Voice entry',
+        ambiguous
+      };
+      go('confirm');
+    }, 800);
+  }, 1500);
+}
+
+function pickName() {
+  const wrap = document.createElement('div');
+  wrap.className = 'sheetwrap';
+  wrap.innerHTML = `<div class="ds-sheet">
+    <div class="ds-sheet__grab"></div>
+    <h3 style="margin-bottom:6px">${t('cust')}</h3>
+    <p class="small muted" style="margin-bottom:10px">${t('ambig')}. Ek chunein.</p>
+    ${['Ramesh', 'Shanti', 'Shanta', 'Lakshmi'].map((n) => `<button class="opt" data-pick="${n}">${n}${state.entries.some((e) => e.customer === n) ? '' : ' <small>· naya</small>'}</button>`).join('')}
+    <button class="ds-btn ds-btn--block" style="margin-top:12px" data-close>Cancel</button>
+  </div>`;
+  document.querySelector('.phone').appendChild(wrap);
+  wrap.onclick = (e) => { if (e.target === wrap || e.target.hasAttribute('data-close')) wrap.remove(); };
+  wrap.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => {
+    state.draft.customer = b.dataset.pick;
+    state.draft.ambiguous = false;
+    wrap.remove();
+    render();
+  }));
+}
+
+function saveEntry() {
+  const d = state.draft;
+  if (!d || d.ambiguous) return;
+  if (!state.customers.includes(d.customer)) state.customers.unshift(d.customer);
+  const entry = {
+    id: Date.now(), customer: d.customer, amount: d.amount, type: d.type,
+    note: d.note, ts: Date.now(),
+    history: [{ at: Date.now(), kind: 'create', text: `${money(d.amount)} ${d.type === 'udhaar' ? 'udhaar' : 'jama'} likha (${state.offline ? 'offline' : 'voice'})` }]
+  };
+  state.entries.unshift(entry);
+  state.lastAdded = entry;
+  state.spoken = `${d.customer}, ${money(d.amount)} ${d.type === 'udhaar' ? 'udhaar' : 'jama'}. ${t('balNow')} ${money(bal(d.customer))}.`;
+  state.draft = null;
+  cue('ok');
+  if (!state.mute) say(state.spoken);
+  if (state.offline) toast(t('offlineSave'));
+  go('saved');
+  setTimeout(() => { if (state.screen === 'saved') go('home'); }, 2600);
+}
+
+function undoEntry() {
+  if (!state.lastAdded) return;
+  state.entries = state.entries.filter((e) => e.id !== state.lastAdded.id);
+  state.lastAdded = null;
+  cue('err');
+  toast(t('restored'));
+  go('home');
+}
+
+/* ---------- ask ---------- */
+function answerFor(q) {
+  const name = state.customers.find((n) => q.toLowerCase().includes(n.toLowerCase()));
+  if (!name) {
+    return { amount: totalDue(), line: `Kul baaki ${money(totalDue())}, ${positives().filter((c) => c.balance > 0).length} customers se.` };
+  }
+  const b = bal(name);
+  return { amount: b, line: b > 0 ? `${name} ka ${money(b)} baaki hai.` : `${name} ka hisab clear hai.` };
+}
+function askRoot(q) {
+  state.query = q;
+  state.answer = q.trim() ? answerFor(q) : null;
+  render();
+}
+
+/* ---------- dev controls ---------- */
+document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
+  state.lang = b.dataset.lang;
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.lang === state.lang));
+  render();
+}));
+document.getElementById('big').onclick = (e) => {
+  state.big = !state.big;
+  e.currentTarget.setAttribute('aria-pressed', state.big);
+  document.documentElement.toggleAttribute('data-large', state.big);
+};
+document.getElementById('mute').onclick = (e) => {
+  state.mute = !state.mute;
+  e.currentTarget.setAttribute('aria-pressed', state.mute);
+  e.currentTarget.textContent = state.mute ? '🔇' : '🔊';
+};
+document.getElementById('states').onchange = (e) => {
+  const v = e.target.value;
+  e.target.value = '';
+  if (!v) return;
+  if (v === 'reset') { location.reload(); return; }
+  if (v === 'listening' || v === 'thinking') {
+    state.phase = v; state.heard = UTTERANCES.udhaar[state.lang]; go('voice'); return;
+  }
+  if (v === 'error') return go('error');
+  if (v === 'ambiguous') return startVoice('ambiguous');
+  if (v === 'empty') { state.entries = []; state.filter = 'all'; return go('home'); }
+  if (v === 'offline') { state.offline = !state.offline; return go(state.screen === 'onboarding' ? 'home' : state.screen); }
+  if (v === 'saved') {
+    state.lastAdded = state.entries[0];
+    state.spoken = `${state.lastAdded.customer}, ${money(state.lastAdded.amount)}. ${t('balNow')} ${money(bal(state.lastAdded.customer))}.`;
+    return go('saved');
+  }
+};
+
+/* boot */
+state.lang = 'hi';
+const qs = new URLSearchParams(location.search);
+if (qs.get('lang') === 'kn' || qs.get('lang') === 'en') state.lang = qs.get('lang');
+if (qs.get('big') === '1') { state.big = true; document.documentElement.setAttribute('data-large', ''); }
+const deep = qs.get('s');
+if (deep === 'confirm' || deep === 'ambiguous') {
+  state.draft = { transcript: UTTERANCES.udhaar[state.lang], customer: deep === 'ambiguous' ? 'Shanti' : 'Ramesh',
+    amount: deep === 'ambiguous' ? 200 : 340, type: 'udhaar', note: 'Voice entry', ambiguous: deep === 'ambiguous' };
+  state.screen = 'confirm';
+} else if (deep === 'saved') {
+  state.lastAdded = state.entries[1];
+  state.spoken = `${state.lastAdded.customer}, ${money(state.lastAdded.amount)} udhaar.`;
+  state.screen = 'saved';
+} else if (deep === 'detail') {
+  state.detail = 'Shanti'; state.screen = 'detail';
+} else if (deep && screens[deep]) {
+  state.screen = deep;
+}
+document.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.lang === state.lang));
+render();
+</script>
+</body>
+</html>

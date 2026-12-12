@@ -24,6 +24,7 @@ Phase 1 is planned on paper before more UI: **[docs/](docs/README.md)**
 | [`docs/05-risks.md`](docs/05-risks.md) | Top risks, one mitigation each |
 | [`docs/06-keys-and-access.md`](docs/06-keys-and-access.md) | Gnani / LLM / WhatsApp / UPI access checklist |
 | [`docs/board.md`](docs/board.md) | The 15-phase board |
+| [`design/`](design/prototype.html) | Phase 2: 16 wireframes, component gallery, clickable prototype ([tokens](design/tokens.css) · [wireframes](design/wireframes.html) · [components](design/components.html)) |
 
 Checks: `npm test` (unit), `npm run testset:validate` (benchmark coverage), `npm run build`.
 The test set lives in [`testset/`](testset/README.md); audio is git-ignored on purpose.
