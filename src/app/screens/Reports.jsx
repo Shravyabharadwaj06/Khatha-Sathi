@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
 import {
-  Download, FileJson, ShieldCheck, ShieldAlert, Lock, RotateCcw, Type, FlaskConical
+  Download, FileJson, ShieldCheck, ShieldAlert, Lock, RotateCcw, Type, FlaskConical, ChevronRight, Volume2, HandCoins
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { rupees, totalOverdue } from '../lib/format.js';
 import { feedback } from '../lib/feedback.js';
+import { speakText } from '../lib/speech.js';
+import { navigate } from '../lib/router.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 
 function download(filename, content, type) {
@@ -37,6 +39,20 @@ export default function Reports({ lang }) {
     ['customers.age60', ageing.d60p || 0]
   ];
   const maxBucket = Math.max(1, ...buckets.map(([, value]) => value));
+
+  const speakSummary = () => {
+    feedback.tap();
+    const parts = [
+      t(lang, 'reports.summaryTotal', { amount: rupees(totals.outstanding), count: totals.debtors }),
+      t(lang, 'reports.summaryBuckets', {
+        d0: rupees(ageing.d0_7 || 0),
+        d8: rupees(ageing.d8_30 || 0),
+        d30: rupees((ageing.d31_60 || 0) + (ageing.d60p || 0))
+      })
+    ];
+    if (overdue > 0) parts.push(t(lang, 'reports.summaryOverdue', { amount: rupees(overdue) }));
+    speakText(parts.join(' '), lang).catch(() => {});
+  };
 
   const csv = () => {
     feedback.tap();
@@ -91,7 +107,12 @@ export default function Reports({ lang }) {
       </section>
 
       <section className="ageing-card">
-        <h2>{t(lang, 'reports.ageingTitle')}</h2>
+        <div className="section-head">
+          <h2>{t(lang, 'reports.ageingTitle')}</h2>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={speakSummary}>
+            <Volume2 size={16} /> {t(lang, 'reports.speakSummary')}
+          </button>
+        </div>
         <div className="ageing-bars">
           {buckets.map(([key, value]) => (
             <div key={key} className="ageing-bar">
@@ -105,13 +126,14 @@ export default function Reports({ lang }) {
         </div>
       </section>
 
-      <section className={`chain-card${chain.ok ? ' is-ok' : ' is-bad'}`}>
+      <button type="button" className={`chain-card chain-card--link${chain.ok ? ' is-ok' : ' is-bad'}`} onClick={() => { feedback.tap(); navigate('/audit'); }}>
         <span className="chain-card__icon">{chain.ok ? <ShieldCheck size={24} /> : <ShieldAlert size={24} />}</span>
-        <div>
+        <div className="chain-card__text">
           <strong>{chain.ok ? t(lang, 'reports.chainOk') : t(lang, 'reports.chainBad')}</strong>
           <p className="small muted">{t(lang, 'reports.chainDetail', { checked: chain.shop?.checked ?? events.length })}</p>
+          <span className="small chain-card__cta">{t(lang, 'audit.open')} <ChevronRight size={14} /></span>
         </div>
-      </section>
+      </button>
 
       <section className="report-actions">
         <button type="button" className="report-action" onClick={csv}>
@@ -121,6 +143,10 @@ export default function Reports({ lang }) {
         <button type="button" className="report-action" onClick={backup}>
           <FileJson size={21} />
           <span>{t(lang, 'reports.exportJson')}</span>
+        </button>
+        <button type="button" className="report-action" onClick={() => { feedback.tap(); navigate('/customers'); }}>
+          <HandCoins size={21} />
+          <span>{t(lang, 'reports.manualRepayment')}</span>
         </button>
       </section>
 

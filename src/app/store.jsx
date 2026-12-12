@@ -100,11 +100,15 @@ export function AppProvider({ children }) {
 
   /* ---- derived data, recomputed from the event log on every change ---- */
   const balances = useMemo(() => ledger.getBalances(), [ledger, version]);
-  const customers = useMemo(() => mergeCustomerRows(ledger.getCustomers(), balances), [ledger, version]);
+  const allProfiles = useMemo(() => ledger.getCustomers(), [ledger, version]);
+  const customers = useMemo(
+    () => mergeCustomerRows(allProfiles.filter((c) => !c.mergedInto), balances),
+    [allProfiles, balances]
+  );
   const totals = useMemo(() => ledger.getTotals(), [ledger, version]);
   const ageing = useMemo(() => ledger.getAgeing(), [ledger, version]);
   const events = useMemo(() => ledger.getEvents(), [ledger, version]);
-  const profileById = useMemo(() => new Map(ledger.getCustomers().map((c) => [c.id, c])), [ledger, version]);
+  const profileById = useMemo(() => new Map(allProfiles.map((c) => [c.id, c])), [allProfiles]);
 
   /* ---- writes ---- */
   const append = useCallback((type, data, opts) => {
@@ -118,6 +122,8 @@ export function AppProvider({ children }) {
   }, [ledger]);
 
   const addCustomer = useCallback((payload) => ledger.addCustomer(payload), [ledger]);
+  const updateCustomer = useCallback((id, patch) => ledger.updateCustomer(id, patch), [ledger]);
+  const mergeCustomers = useCallback((payload) => ledger.mergeCustomers(payload), [ledger]);
 
   const verify = useCallback(() => ledger.verify(), [ledger]);
 
@@ -161,6 +167,8 @@ export function AppProvider({ children }) {
     append,
     undo,
     addCustomer,
+    updateCustomer,
+    mergeCustomers,
     verify,
     exportJSON,
     toCSV,

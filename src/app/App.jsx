@@ -20,6 +20,7 @@ import Home from './screens/Home.jsx';
 import Customers from './screens/Customers.jsx';
 import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
+import AuditTrail from './screens/AuditTrail.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -429,6 +430,43 @@ export default function App() {
     }
   };
 
+  const handleVoiceCustomerCommand = (value, language) => {
+    const raw = String(value || '').trim();
+    const lower = raw.toLowerCase();
+    const addMatch = raw.match(/^(?:add customer|new customer|naya grahak|naya customer|ಹೊಸ ಗ್ರಾಹಕ|naya graahak)\s+(.+)$/i);
+    if (addMatch) {
+      const name = addMatch[1].trim().replace(/[.。!?]+$/, '');
+      if (!name) return false;
+      try {
+        const result = addCustomer({ name });
+        feedback.success();
+        notify(t(language, result.created ? 'customers.added' : 'customers.exists'), 'ok');
+        speakText(result.created ? `${result.customer.name}` : t(language, 'customers.exists'), language).catch(() => {});
+        setFlow(IDLE);
+        navigate(`/customers/${encodeURIComponent(result.customer.id)}`);
+        return true;
+      } catch { return false; }
+    }
+    const aliasMatch = raw.match(/^(?:alias|nickname|upnaam|ಉಪನಾಮ)\s+(.+?)\s+(?:as|to|ko|ಗೆ)\s+(.+)$/i);
+    if (aliasMatch) {
+      const targetName = aliasMatch[1].trim();
+      const alias = aliasMatch[2].trim().replace(/[.。!?]+$/, '');
+      const target = findCustomerByName(targetName, customers);
+      if (target && alias) {
+        try {
+          app.updateCustomer(target.id, { alias });
+          feedback.success();
+          notify(t(language, 'customers.saved'), 'ok');
+          speakText(t(language, 'customers.saved'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(target.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
+    return false;
+  };
+
   const handleVoiceText = async (text, language = lang) => {
     const value = String(text ?? '').trim();
     const session = ++sessionRef.current;
@@ -442,6 +480,8 @@ export default function App() {
     stopSpeaking();
     stopReadback();
     setFlow({ mode: 'voice', state: 'thinking', transcript: value, error: '' });
+
+    if (handleVoiceCustomerCommand(value, language)) return;
 
     try {
       const parsed = await parseEntry(value, {
@@ -723,6 +763,7 @@ export default function App() {
         ) : null}
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
+        {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
       </main>
 
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
