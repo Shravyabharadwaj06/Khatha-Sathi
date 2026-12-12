@@ -52,10 +52,21 @@ export function createLedger({
 
   const customerById = () => new Map(customerList.map((c) => [c.id, c]));
 
+  const normName = (value) => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+
   function assertCustomer(id, where) {
     if (!customerById().has(id)) {
       throw new LedgerError('NO_CUSTOMER', `${where}: unknown customer "${id}"`);
     }
+  }
+
+  /** A stable, human-readable id. Indic names keep their letters; punctuation becomes `_`. */
+  function customerIdFor(name) {
+    const base = `c_${normName(name).replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '').slice(0, 40) || 'customer'}`;
+    let id = base;
+    let n = 2;
+    while (customerList.some((c) => c.id === id)) id = `${base}_${n++}`;
+    return id;
   }
 
   function assertTargetable(targetId, action) {
@@ -121,6 +132,61 @@ export function createLedger({
 
   const emit = (payload) => subscribers.forEach((fn) => fn(payload));
 
+  /**
+   * Add a customer profile. The ledger stores profiles separately from events, so this is
+   * persisted by the adapter without touching the hash chain.
+   *
+   * Exact normalized-name duplicates (and alias duplicates) return the existing customer
+   * instead of creating a second one. `created` tells the caller which happened.
+   *
+   * @returns {{customer: object, created: boolean}}
+   */
+  function addCustomer({ name, phone = null, aliases = [] } = {}, opts = {}) {
+    const clean = String(name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!clean) throw new LedgerError('NO_NAME', 'addCustomer: name is required');
+    const norm = normName(clean);
+    const extras = (Array.isArray(aliases) ? aliases : [])
+      .map((a) => String(a ?? '').trim().slice(0, 60))
+      .filter(Boolean)
+      .filter((a) => normName(a) !== norm);
+    const candidateNames = new Set([norm, ...extras.map(normName)]);
+
+    const existing = customerList.find(
+      (c) =>
+        candidateNames.has(normName(c.name)) ||
+        (c.aliases || []).some((a) => candidateNames.has(normName(a)))
+    );
+    if (existing) {
+      return { customer: { ...existing, aliases: [...(existing.aliases || [])] }, created: false };
+    }
+
+    const customer = {
+      id: customerIdFor(clean),
+      name: clean,
+      aliases: [...new Set([norm, ...extras])],
+      phone: phone ? String(phone).trim().slice(0, 20) : null,
+      createdAt: opts.at ?? now()
+    };
+    customerList.push(customer);
+    const copy = { ...customer, aliases: [...customer.aliases] };
+    emit({ kind: 'customer', customer: { ...copy, aliases: [...copy.aliases] } });
+    return { customer: copy, created: true };
+  }
+
+  /** Shop metadata is not part of the event chain; it is profile data like the customer list. */
+  function updateShop(patch = {}) {
+    if (patch.name !== undefined) {
+      const name = String(patch.name).trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (!name) throw new LedgerError('NO_NAME', 'updateShop: shop name cannot be empty');
+      shop.name = name;
+    }
+    if (patch.language !== undefined) {
+      shop.language = String(patch.language).slice(0, 8);
+    }
+    emit({ kind: 'shop', shop: { ...shop } });
+    return { ...shop };
+  }
+
   const state = (opts) => replay(log, opts);
 
   return {
@@ -164,6 +230,13 @@ export function createLedger({
       return { profile: customerById().get(id), ...view };
     },
 
+    /** Every saved customer, even one with no events yet. Sorted by name. */
+    getCustomers() {
+      return customerList
+        .map((c) => ({ ...c, aliases: [...(c.aliases || [])] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+
     getTotals: (opts) => state(opts).totals,
     getAgeing: (opts) => state(opts).ageing,
     getPromises: () => state().promises,
@@ -198,6 +271,8 @@ export function createLedger({
     /* ---------- writes ---------- */
     append,
     appendSupplier,
+    addCustomer,
+    updateShop,
 
     /** Demo/test helper: append an event and return the new derived balance for that customer. */
     appendAndBalance(type, data, opts) {
