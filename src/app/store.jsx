@@ -284,6 +284,14 @@ export function AppProvider({ children }) {
   const isDisputed = useCallback((eventId) => (ledgerRef.current ? ledgerRef.current.isDisputed(eventId) : false), [version]);
   const getMessages = useCallback(() => (ledgerRef.current ? ledgerRef.current.getMessages() : []), [version]);
 
+  /* ---- suppliers (reverse khata) ---- */
+  const getSuppliers = useCallback(() => (ledgerRef.current ? ledgerRef.current.getSuppliers() : []), [version]);
+  const getSupplierEvents = useCallback(() => (ledgerRef.current ? ledgerRef.current.getSupplierEvents() : []), [version]);
+  const appendSupplier = useCallback((type, data, opts = {}) => {
+    const staff = isStaffActive ? settings.staffName.trim() : null;
+    return ledgerRef.current.appendSupplier(type, data, { ...opts, actor: opts?.actor ?? staff ?? 'owner' });
+  }, [settings.staffMode, settings.staffName]);
+
   const unlock = useCallback(async (pin) => {
     if (!verifyPin(pin, settings)) return false;
     pinRef.current = pin;
@@ -371,6 +379,9 @@ export function AppProvider({ children }) {
     getDisputes,
     isDisputed,
     getMessages,
+    getSuppliers,
+    getSupplierEvents,
+    appendSupplier,
     unlock,
     lockNow,
     setPinCode,

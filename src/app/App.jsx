@@ -31,6 +31,11 @@ import ReadbackBar from './components/ReadbackBar.jsx';
 import PinGate from './components/PinGate.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Toast from './components/Toast.jsx';
+import ReviewList from './components/ReviewList.jsx';
+import Statement from './screens/Statement.jsx';
+import BahiImport from './screens/BahiImport.jsx';
+import Suppliers from './screens/Suppliers.jsx';
+import { parseSupplierCommand } from './lib/supplier.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
@@ -52,13 +57,14 @@ function draftFromPayload(payload, customers) {
     note: payload.note || null,
     needs: [],
     confidence: 1,
-    transcript: payload.transcript || ''
+    transcript: payload.transcript || '',
+    items: Array.isArray(payload.items) ? payload.items : []
   };
 }
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -222,6 +228,7 @@ export default function App() {
       if (!Number.isInteger(draft.amount) || draft.amount < 1) throw new Error('NO_AMOUNT');
 
       const data = { customerId, amount: draft.amount, source: 'voice' };
+      if (draft.items?.length) data.items = draft.items.slice(0, 20).map((i) => String(i).slice(0, 40));
       if (draft.type === 'writeoff') data.reason = draft.note || 'Spoken write-off';
       else if (draft.note) data.note = draft.note;
       if (draft.transcript) data.transcript = draft.transcript;
@@ -611,12 +618,62 @@ export default function App() {
 
     if (handleVoiceCustomerCommand(value, language)) return;
 
+    // Reverse khata: supplier voice commands ("supplier Stock se 1200 liye").
+    const supplierCmd = parseSupplierCommand(value, getSuppliers());
+    if (supplierCmd) {
+      const supplierName = supplierCmd.name || '—';
+      if (!supplierCmd.supplierId) {
+        const message = t(language, 'khata.unknownSupplier', { name: supplierName });
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      try {
+        stopReadback();
+        appendSupplier(supplierCmd.type, { supplierId: supplierCmd.supplierId, amount: supplierCmd.amount, note: 'Spoken entry' });
+        clarifyCtxRef.current = null;
+        feedback.success();
+        notify(t(language, 'khata.saved'), 'ok');
+        setFlow(IDLE);
+        navigate(`/khata/${encodeURIComponent(supplierCmd.supplierId)}`);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
+
     try {
       const parsed = await parseEntry(value, {
         customers: customers.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
         now: Date.now()
       });
       if (session !== sessionRef.current) return;
+
+      // Bulk voice: a comma/aur-separated set of name+amount segments -> review list.
+      if (parsed.bulk && Array.isArray(parsed.entries) && parsed.entries.length) {
+        const proposed = parsed.entries
+          .filter((e) => Number.isInteger(e.amount) && e.amount > 0 && e.customer)
+          .map((e) => {
+            const byName = customers.find((c) => c.id === e.customer?.id);
+            return {
+              customerId: e.customer?.id || null,
+              customerName: byName?.name || e.customer?.name || '',
+              matchedName: byName?.name || null,
+              matched: Boolean(byName),
+              amount: e.amount,
+              type: e.type || 'credit',
+              ok: true
+            };
+          });
+        if (proposed.length >= 1) {
+          stopSpeaking();
+          setFlow({ mode: 'review', entries: proposed, transcript: value, language });
+          return;
+        }
+      }
 
       if (parsed.intent === 'balance') {
         handleBalance(parsed, language);
@@ -820,6 +877,38 @@ export default function App() {
     recognizer.start();
   };
 
+  const handleBulkConfirm = (kept) => {
+    let committed = 0;
+    let failed = 0;
+    for (const entry of kept) {
+      try {
+        let customerId = entry.customerId;
+        if (!customerId) {
+          if (!entry.customerName) throw new Error('no customer');
+          const result = addCustomer({ name: entry.customerName });
+          customerId = result.customer.id;
+        }
+        if (!Number.isInteger(entry.amount) || entry.amount < 1) throw new Error('bad amount');
+        append(entry.type, {
+          customerId,
+          amount: entry.amount,
+          source: 'voice',
+          note: 'Bulk voice entry',
+          transcript: flowRef.current?.transcript || ''
+        });
+        committed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    clarifyCtxRef.current = null;
+    stopSpeaking();
+    setFlow(IDLE);
+    feedback.success();
+    notify(t(lang, 'toast.recorded'), 'ok');
+    if (committed > 0) navigate('/');
+  };
+
   const openManual = (customer = null, type = 'credit') => {
     feedback.tap();
     clarifyCtxRef.current = null;
@@ -913,10 +1002,26 @@ export default function App() {
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
         {route.name === 'disputes' ? <DisputesInbox lang={lang} /> : null}
+        {route.name === 'statement' ? <Statement param={route.param} lang={lang} /> : null}
+        {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
+        {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
         {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
       </main>
 
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
+
+      {flow.mode === 'review' ? (
+        <div className="bulk-review" role="dialog" aria-modal="true" aria-label={t(lang, 'review.bulkTitle')}>
+          <ReviewList
+            entries={flow.entries}
+            lang={lang}
+            title={t(lang, 'review.bulkTitle')}
+            confirmLabel={t(lang, 'review.commitAll')}
+            onConfirm={handleBulkConfirm}
+            onCancel={() => setFlow(IDLE)}
+          />
+        </div>
+      ) : null}
 
       {flow.mode === 'voice' ? (
         <VoiceOverlay
