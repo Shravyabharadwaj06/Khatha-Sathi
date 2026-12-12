@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "languages": ["kn", "hi", "en"],
+  "noise": ["quiet", "fan", "street", "crowd"],
+  "speakers": ["S1", "S2", "S3"],
+  "prompts": [
+    {
+      "id": "P01",
+      "flow": "add",
+      "spec": "A1, A5",
+      "expect": { "intent": "udhaar", "customer": "Ramesh", "amount": 340 },
+      "text": {
+        "hi": "रमेश का तीन सौ चालीस उधार",
+        "kn": "ರಮೇಶನಿಗೆ ಮುನ್ನೂರ ನಲವತ್ತು ರೂಪಾಯಿ ಉಧಾರ",
+        "en": "Ramesh ka three hundred forty udhaar"
+      }
+    },
+    {
+      "id": "P02",
+      "flow": "add",
+      "spec": "A1, A6",
+      "expect": { "intent": "udhaar", "customer": "Lakshmi", "amount": 1200 },
+      "text": {
+        "hi": "लक्ष्मी का 1200 उधार",
+        "kn": "ಲಕ್ಷ್ಮಿಗೆ 1200 ಉಧಾರ",
+        "en": "Lakshmi ka 1200 udhaar"
+      }
+    },
+    {
+      "id": "P03",
+      "flow": "add",
+      "spec": "A1, A5",
+      "expect": { "intent": "udhaar", "customer": "Ganesh", "amount": 50 },
+      "text": {
+        "hi": "गणेश का पचास उधार",
+        "kn": "ಗಣೇಶನಿಗೆ ಐವತ್ತು ಉಧಾರ",
+        "en": "Ganesh ka pachaas udhaar"
+      }
+    },
+    {
+      "id": "P04",
+      "flow": "add",
+      "spec": "A5",
+      "expect": { "intent": "udhaar", "customer": "Meena", "amount": 150 },
+      "text": {
+        "hi": "मीना का डेढ़ सौ उधार",
+        "kn": "ಮೀನಾಳಿಗೆ ನೂರ ಐವತ್ತು ಉಧಾರ",
+        "en": "Meena ka dedh sau udhaar"
+      }
+    },
+    {
+      "id": "P05",
+      "flow": "add",
+      "spec": "A5",
+      "expect": { "intent": "udhaar", "customer": "Shanti", "amount": 2500 },
+      "text": {
+        "hi": "शांति का ढाई हज़ार उधार",
+        "kn": "ಶಾಂತಿಗೆ ಎರಡು ಸಾವಿರದ ಐನೂರು ಉಧಾರ",
+        "en": "Shanti ka dhai hazaar udhaar"
+      }
+    },
+    {
+      "id": "P06",
+      "flow": "add",
+      "spec": "A4",
+      "expect": { "intent": "udhaar", "customer": "Rakesh", "amount": 700, "newCustomer": true },
+      "text": {
+        "hi": "राकेश का सात सौ उधार",
+        "kn": "ರಾಕೇಶನಿಗೆ ಏಳುನೂರು ಉಧಾರ",
+        "en": "Rakesh ka seven hundred udhaar"
+      }
+    },
+    {
+      "id": "P07",
+      "flow": "add",
+      "spec": "A7",
+      "expect": { "intent": "udhaar", "customer": "Suresh", "amount": 450, "note": "atta / tel" },
+      "text": {
+        "hi": "सुरेश का चार सौ पचास उधार आटा और तेल के लिए",
+        "kn": "ಸುರೇಶನಿಗೆ ನಾನೂರ ಐವತ್ತು ಉಧಾರ, ಹಿಟ್ಟು ಮತ್ತು ಎಣ್ಣೆಗೆ",
+        "en": "Suresh ka four hundred fifty udhaar for atta and tel"
+      }
+    },
+    {
+      "id": "P08",
+      "flow": "add",
+      "spec": "A5",
+      "expect": { "intent": "udhaar", "customer": "Priya", "amount": 2000 },
+      "text": {
+        "hi": "प्रिया का दो हज़ार उधार",
+        "kn": "ಪ್ರಿಯಾಗೆ ಎರಡು ಸಾವಿರ ಉಧಾರ",
+        "en": "Priya ka do hazaar udhaar"
+      }
+    },
+    {
+      "id": "P09",
+      "flow": "add",
+      "spec": "A1",
+      "expect": { "intent": "udhaar", "customer": "Anil", "amount": 120 },
+      "text": {
+        "hi": "अनिल का एक सौ बीस उधार",
+        "kn": "ಅನಿಲನಿಗೆ ನೂರ ಇಪ್ಪತ್ತು ಉಧಾರ",
+        "en": "Anil ka one hundred twenty udhaar"
+      }
+    },
+    {
+      "id": "P10",
+      "flow": "add",
+      "spec": "A5",
+      "expect": { "intent": "udhaar", "customer": "Ramesh", "amount": 5000 },
+      "text": {
+        "hi": "रमेश का पाँच हज़ार उधार",
+        "kn": "ರಮೇಶನಿಗೆ ಐದು ಸಾವಿರ ಉಧಾರ",
+        "en": "Ramesh ka paanch hazaar udhaar"
+      }
+    },
+    {
+      "id": "P11",
+      "flow": "repay",
+      "spec": "B1",
+      "expect": { "intent": "payment", "customer": "Ramesh", "amount": 50 },
+      "text": {
+        "hi": "रमेश ने पचास दिए",
+        "kn": "ರಮೇಶ ಐವತ್ತು ರೂಪಾಯಿ ಕೊಟ್ಟರು",
+        "en": "Ramesh ne pachaas diye"
+      }
+    },
+    {
+      "id": "P12",
+      "flow": "repay",
+      "spec": "B3",
+      "expect": { "intent": "payment", "customer": "Lakshmi", "amount": 200 },
+      "text": {
+        "hi": "लक्ष्मी ने दो सौ वापस किए",
+        "kn": "ಲಕ್ಷ್ಮಿ ಇನ್ನೂರು ಹಿಂದಿರುಗಿಸಿದರು",
+        "en": "Lakshmi ne do sau wapas kiye"
+      }
+    },
+    {
+      "id": "P13",
+      "flow": "repay",
+      "spec": "B1",
+      "expect": { "intent": "payment", "customer": "Ganesh", "amount": 1000 },
+      "text": {
+        "hi": "गणेश का एक हज़ार जमा",
+        "kn": "ಗಣೇಶನಿಗೆ ಒಂದು ಸಾವಿರ ಜಮಾ",
+        "en": "Ganesh ka ek hazaar jama"
+      }
+    },
+    {
+      "id": "P14",
+      "flow": "repay",
+      "spec": "B1",
+      "expect": { "intent": "payment", "customer": "Meena", "amount": 100 },
+      "text": {
+        "hi": "मीना ने सौ रुपये चुकाए",
+        "kn": "ಮೀನಾ ನೂರು ರೂಪಾಯಿ ಚುಕ್ತಾ ಮಾಡಿದರು",
+        "en": "Meena ne sau rupaye chukaye"
+      }
+    },
+    {
+      "id": "P15",
+      "flow": "balance",
+      "spec": "E1",
+      "expect": { "intent": "balance", "customer": "Ramesh", "amount": null },
+      "text": {
+        "hi": "रमेश का कितना बाकी है",
+        "kn": "ರಮೇಶನ ಬಾಕಿ ಎಷ್ಟು",
+        "en": "Ramesh ka kitna baaki hai"
+      }
+    },
+    {
+      "id": "P16",
+      "flow": "balance",
+      "spec": "E2",
+      "expect": { "intent": "balance", "customer": null, "amount": null },
+      "text": {
+        "hi": "आज का कुल कितना है",
+        "kn": "ಒಟ್ಟು ಎಷ್ಟು ಬಾಕಿ ಇದೆ",
+        "en": "aaj ka total kitna hai"
+      }
+    },
+    {
+      "id": "P17",
+      "flow": "balance",
+      "spec": "E1",
+      "expect": { "intent": "balance", "customer": "Shanti", "amount": null },
+      "text": {
+        "hi": "शांति का हिसाब बताओ",
+        "kn": "ಶಾಂತಿಯ ಹಿಸಾಬ್ ಹೇಳಿ",
+        "en": "Shanti ka hisab batao"
+      }
+    },
+    {
+      "id": "P18",
+      "flow": "correct",
+      "spec": "C3",
+      "expect": { "intent": "unknown", "customer": "Ramesh", "amount": null, "mustAsk": true },
+      "text": {
+        "hi": "रमेश का उधार गलत है, हटा दो",
+        "kn": "ರಮೇಶನ ಉಧಾರ ತಪ್ಪು, ಅಳಿಸಿ",
+        "en": "Ramesh ka udhaar galat hai, hata do"
+      }
+    },
+    {
+      "id": "P19",
+      "flow": "disambiguate",
+      "spec": "D2",
+      "expect": { "intent": "udhaar", "customer": "Shanti", "amount": 200, "clarify": ["Shanti", "Shanta"] },
+      "text": {
+        "hi": "शांति का दो सौ उधार",
+        "kn": "ಶಾಂತಿಗೆ ಇನ್ನೂರು ಉಧಾರ",
+        "en": "Shanti ka do sau udhaar"
+      }
+    },
+    {
+      "id": "P20",
+      "flow": "negative",
+      "spec": "A8",
+      "expect": { "intent": "unknown", "customer": null, "amount": null, "mustAsk": true },
+      "text": {
+        "hi": "वो चीज़ लिख दो",
+        "kn": "ಆ ವಿಷಯ ಬರೆಯಿರಿ",
+        "en": "woh cheez likh do"
+      }
+    }
+  ]
+}

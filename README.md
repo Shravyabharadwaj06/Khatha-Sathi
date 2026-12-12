@@ -11,6 +11,23 @@ docker compose up --build
 
 Open http://localhost:3000. Without Docker: `npm install && npm start`.
 
+## Project docs (start here)
+
+Phase 1 is planned on paper before more UI: **[docs/](docs/README.md)**
+
+| Doc | What it settles |
+|---|---|
+| [`docs/01-spec.md`](docs/01-spec.md) | Acceptance spec: add, repay, correct, disambiguate, balance + accuracy targets |
+| [`docs/02-test-set.md`](docs/02-test-set.md) | The 60-utterance Kannada/Hindi/English benchmark (3 speakers × 4 noise beds) |
+| [`docs/03-feature-tiers.md`](docs/03-feature-tiers.md) | Core / Trust / Smart / Proof and the cut order |
+| [`docs/04-privacy-consent.md`](docs/04-privacy-consent.md) | Data map, consent scripts, opt-out |
+| [`docs/05-risks.md`](docs/05-risks.md) | Top risks, one mitigation each |
+| [`docs/06-keys-and-access.md`](docs/06-keys-and-access.md) | Gnani / LLM / WhatsApp / UPI access checklist |
+| [`docs/board.md`](docs/board.md) | The 15-phase board |
+
+Checks: `npm test` (unit), `npm run testset:validate` (benchmark coverage), `npm run build`.
+The test set lives in [`testset/`](testset/README.md); audio is git-ignored on purpose.
+
 ## What was built in this hackathon (new code)
 
 | File | What it does |
@@ -20,7 +37,7 @@ Open http://localhost:3000. Without Docker: `npm install && npm start`.
 | `src/lib/ledger.js` | Entries as the single source of truth, derived balances, add/delete, summaries, CSV export, localStorage persistence |
 | `src/lib/speech.js` | Browser Web Speech STT/TTS wrapper and a "cloud voice key not set" status |
 | `src/main.jsx` | App: voice + typed input, editable review screen, customers, history, undo/delete, reset demo data |
-| `tests/parser.test.js` | 10 unit tests (`npm test`) for parsing and the ledger |
+| `tests/parser.test.js` | 16 unit tests (`npm test`) for parsing and the ledger |
 
 ## Attribution
 
