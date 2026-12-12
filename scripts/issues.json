@@ -1,0 +1,111 @@
+{
+  "labels": [
+    { "name": "phase:1", "color": "1d76db", "description": "Phase 1 — foundation & spec" },
+    { "name": "phase:2", "color": "1d76db", "description": "Phase 2 — ledger core hardening" },
+    { "name": "phase:3", "color": "1d76db", "description": "Phase 3 — Gnani STT/TTS" },
+    { "name": "phase:4", "color": "1d76db", "description": "Phase 4 — NLU v2 & disambiguation" },
+    { "name": "phase:5", "color": "1d76db", "description": "Phase 5 — corrections & audit" },
+    { "name": "phase:6", "color": "1d76db", "description": "Phase 6 — balance & statements" },
+    { "name": "phase:7", "color": "1d76db", "description": "Phase 7 — reminders & collection" },
+    { "name": "phase:8", "color": "1d76db", "description": "Phase 8 — backend & sync" },
+    { "name": "phase:9", "color": "1d76db", "description": "Phase 9 — Kannada depth" },
+    { "name": "phase:10", "color": "1d76db", "description": "Phase 10 — noise benchmark & eval" },
+    { "name": "phase:11", "color": "1d76db", "description": "Phase 11 — offline & data safety" },
+    { "name": "phase:12", "color": "1d76db", "description": "Phase 12 — proof & sharing" },
+    { "name": "phase:13", "color": "1d76db", "description": "Phase 13 — smart insights" },
+    { "name": "phase:14", "color": "1d76db", "description": "Phase 14 — WhatsApp/SMS + UPI" },
+    { "name": "phase:15", "color": "1d76db", "description": "Phase 15 — pilot & launch" },
+    { "name": "tier:core", "color": "b60205", "description": "Without this there is no product" },
+    { "name": "tier:trust", "color": "d93f0b", "description": "Without this they stop using it" },
+    { "name": "tier:smart", "color": "fbca04", "description": "Nice-to-have intelligence" },
+    { "name": "tier:proof", "color": "0e8a16", "description": "Evidence it works" },
+    { "name": "type:spec", "color": "c5def5", "description": "Spec / docs" },
+    { "name": "type:feature", "color": "a2eeef", "description": "Product feature" },
+    { "name": "type:infra", "color": "bfd4f2", "description": "Repo, CI, deploy, keys" },
+    { "name": "type:voice", "color": "d4c5f9", "description": "STT / TTS / audio" },
+    { "name": "type:nlu", "color": "c2e0c6", "description": "Parsing / intent / matching" },
+    { "name": "type:data", "color": "fef2c0", "description": "Benchmark, annotation, eval" },
+    { "name": "needs-human", "color": "000000", "description": "Needs field work, signup or native speaker" },
+    { "name": "sev-1", "color": "b60205", "description": "Can write a wrong balance" },
+    { "name": "p0", "color": "e11d21", "description": "Do before pilot" },
+    { "name": "p1", "color": "eb6420", "description": "Do before demo" },
+    { "name": "p2", "color": "fbca04", "description": "Later / cut first" }
+  ],
+  "issues": [
+    {
+      "title": "Phase 1 — Foundation & spec: know what we build, for whom, and how we judge it",
+      "labels": ["phase:1", "type:spec", "p0", "needs-human"],
+      "body": "Goal: spec, test set, keys and board in place. No UI this phase — only paper sketches from interviews.\n\n**Artifacts (done)**\n- [x] Acceptance spec for add / repay / correct / disambiguate / balance — `docs/01-spec.md`\n- [x] Test-set protocol + 20 prompts × 3 languages + 60-row manifest — `docs/02-test-set.md`, `testset/`\n- [x] Feature tiers and the cut order — `docs/03-feature-tiers.md`\n- [x] Consent & privacy rules draft — `docs/04-privacy-consent.md`\n- [x] Top risks + one mitigation each — `docs/05-risks.md`\n- [x] Keys & access checklist — `docs/06-keys-and-access.md`\n- [x] Branch rules + CI + PR template — `docs/07-branch-rules.md`, `.github/`\n- [x] This board, 15 phases\n\n**Still human (blocks \"done\")\n- [ ] Interview 3–5 Bengaluru kirana owners: how they record udhaar today, where entries get skipped, what language they speak at the counter → add notes to `interviews/`, then update `docs/01-spec.md` vocabulary and §6\n- [ ] Record the 60 utterances in `testset/recordings/` (3 speakers, 4 noise beds, 3 languages) and annotate `testset/manifest.csv`\n- [ ] Sign up / request: Gnani STT+TTS eval credits, LLM key, WhatsApp or SMS sandbox, UPI sandbox → update status in `docs/06-keys-and-access.md`\n- [ ] Native Kannada speaker reviews the `kn` prompts and the consent script (⚠ flagged in docs)\n- [ ] Legal read of `docs/04-privacy-consent.md` §9 open questions\n\n**Done when** every human item above has evidence on this issue, `npm run testset:validate` passes with 60 annotated rows, and no §2 gap in the spec is unassigned.\n\nSketches from interviews belong on this issue as photos (blur names)."
+    },
+    {
+      "title": "Phase 2 — Ledger core hardening: model, undo, duplicate guard",
+      "labels": ["phase:2", "tier:core", "type:feature", "p0"],
+      "body": "Goal: the ledger can be trusted as the single source of truth.\n\n**Scope**\n- [ ] Typed entry schema + validation (amount ≥ 1, whole rupees, known type) — spec G3\n- [ ] Store transcript with each entry — spec G8\n- [ ] Undo stack (≥ 10 actions) instead of one-shot delete\n- [ ] Duplicate guard: same customer + amount + type within 60 s asks before saving (T8)\n- [ ] Migration of existing `localStorage` v1 data without loss\n- [ ] Unit tests for every rule above\n\n**Exit:** `npm test` covers G1–G6 and T8; a reload, backup and restore round-trip loses nothing.\n\nDepends on: Phase 1 (spec + test set)."
+    },
+    {
+      "title": "Phase 3 — Gnani STT/TTS behind a safe proxy",
+      "labels": ["phase:3", "tier:core", "type:voice", "p0", "needs-human"],
+      "body": "Goal: Kannada, Hindi and Indian English speech recognised in a real shop, not just quiet rooms.\n\n**Scope**\n- [ ] `SttProvider` interface; browser provider stays as fallback (never break the demo)\n- [ ] Minimal server proxy so the vendor key is not in the JS bundle\n- [ ] Streaming or chunked ASR with `kn-IN`, `hi-IN`, `en-IN`\n- [ ] TTS read-back of the draft (see spec G1)\n- [ ] Latency budget: p95 voice→draft ≤ 2.0 s (spec §9)\n- [ ] Visible states: no key / listening / failed / retry\n\n**Exit:** same 60-utterance set scored on browser vs Gnani, per noise bed, in Phase 10's harness.\n\nDepends on: Phase 1 keys, Phase 10 harness (can start in parallel)."
+    },
+    {
+      "title": "Phase 4 — NLU v2: intents, disambiguation, item notes",
+      "labels": ["phase:4", "tier:core", "type:nlu", "p0", "sev-1"],
+      "body": "Goal: no silent guesses, ever. This closes the highest-severity gap (spec D2, risk R2).\n\n**Scope**\n- [ ] Ask when top two customer matches are within 0.1 score — nothing saved until answered\n- [ ] Confirm new customers explicitly (\"Naya customer: Rakesh?\")\n- [ ] Correction utterances (\"galat hai\", \"hata do\", \"wo nahi\") route to the right entry, never a new write\n- [ ] Kannada number words (Core C8) + mixed-script numbers\n- [ ] Item/note extraction that survives `ke liye` / `for` / `ಗೆ`\n- [ ] Confidence shown to the user, not just used internally\n- [ ] Regression: every prompt in `testset/prompts.json` has a unit test\n\n**Exit:** zero wrong-customer writes on the test set; P18/P19/P20 behave as specified.\n\nDepends on: Phase 2."
+    },
+    {
+      "title": "Phase 5 — Corrections with an audit trail",
+      "labels": ["phase:5", "tier:trust", "type:feature", "p0"],
+      "body": "Goal: a typo at the counter must be fixable without losing the original.\n\n**Scope**\n- [ ] Edit-after-save for amount, customer, type, note\n- [ ] `entry.audit[] = {at, field, old, new}`; revisions visible on the entry\n- [ ] Delete customer with all entries (privacy §4 gap)\n- [ ] Undo a correction\n- [ ] Statement shows the current value, not a struck-through history (history is for disputes)\n\n**Exit:** spec C1–C4 true; a reviewer can reconstruct what happened to any balance from the audit trail alone.\n\nDepends on: Phase 2."
+    },
+    {
+      "title": "Phase 6 — Balance & statement queries",
+      "labels": ["phase:6", "tier:core", "type:feature", "p1"],
+      "body": "Goal: the shopkeeper can ask and get an answer they can repeat to the customer.\n\n**Scope**\n- [ ] Named-customer balance, shop total, debtor count — spec E1–E5\n- [ ] Spoken answer in the selected language, plus on-screen number\n- [ ] Per-customer statement (name, entries, running balance) shareable as image/PDF\n- [ ] Zero-balance and unknown-customer answers that don't sound like errors\n\n**Exit:** spec §8 E1–E5 pass on the test set; statement readable by a customer with no app installed.\n\nDepends on: Phase 2."
+    },
+    {
+      "title": "Phase 7 — Reminders & collection flow",
+      "labels": ["phase:7", "tier:trust", "type:feature", "p1"],
+      "body": "Goal: overdue money gets collected without the shopkeeper having to remember.\n\n**Scope**\n- [ ] Overdue rule (age × amount) and a daily walk-list\n- [ ] Reminder draft the shopkeeper approves before anything is sent\n- [ ] 1 reminder per customer per 7 days, 09:00–20:00 IST, enforced in code\n- [ ] `STOP` suppression checked before send, visible to shopkeeper\n- [ ] No send without an explicit tap per customer\n\n**Exit:** privacy §7 rules are unit-tested; no message can leave without passing them.\n\nDepends on: Phases 5, 14 (transport)."
+    },
+    {
+      "title": "Phase 8 — Backend & multi-device sync",
+      "labels": ["phase:8", "tier:trust", "type:infra", "p2", "needs-human"],
+      "body": "Goal: two phones, or a new phone after a lost one, see the same khata.\n\n**Scope**\n- [ ] API + Postgres (docker-compose already exists), auth by phone + PIN\n- [ ] Sync with conflict policy (last-write-wins is not acceptable for money — use append-only entries)\n- [ ] Offline queue; device shows pending writes\n- [ ] **Rewrite `docs/04-privacy-consent.md` before this ships** — data leaves the device\n- [ ] Data export/delete per customer (DPDP rights)\n\n**Exit:** kill the network mid-write, reconnect, no duplicate and no lost entry.\n\nNote: this is where cost and legal exposure start. Do not start before Phase 11 proves single-device is insufficient."
+    },
+    {
+      "title": "Phase 9 — Kannada depth: words, script, voice",
+      "labels": ["phase:9", "tier:core", "type:nlu", "p1", "needs-human"],
+      "body": "Goal: a Kannada-first shopkeeper never has to switch to Hindi.\n\n**Scope**\n- [ ] Kannada number words 0–100, hundreds, thousands, lakhs (Core C8)\n- [ ] Kannada payment verbs and names with case endings (ರಮೇಶನಿಗೆ / ಶಾಂತಿಗೆ)\n- [ ] Kannada TTS voice for read-back and the consent line\n- [ ] Native speaker signs off prompts, consent script, and a 20-utterance sample\n- [ ] Language auto-detect per utterance, not a manual toggle only\n\n**Exit:** `kn` column of the test set hits spec §9 targets.\n\nDepends on: Phase 1 native review, Phase 4."
+    },
+    {
+      "title": "Phase 10 — Noise benchmark & eval harness",
+      "labels": ["phase:10", "tier:proof", "type:data", "p1"],
+      "body": "Goal: one command tells us whether a change made the product better or worse.\n\n**Scope**\n- [ ] `npm run eval` reads `testset/manifest.csv` + `asr_text`, runs the parser, prints the language × noise grid\n- [ ] Intent / amount / customer / wrong-customer-write metrics per spec §9\n- [ ] Compare two engines or two commits side by side\n- [ ] Fail CI when a target regresses (allow an explicit override label)\n- [ ] Keep results in `testset/results/<date>.json`\n\n**Exit:** the Phase 1 test set runs end-to-end in CI, and the demo can show the grid.\n\nDepends on: Phase 1 recordings."
+    },
+    {
+      "title": "Phase 11 — Offline-first & data safety",
+      "labels": ["phase:11", "tier:trust", "type:feature", "p1"],
+      "body": "Goal: a dead network or a cleared browser never costs a shopkeeper their khata.\n\n**Scope**\n- [ ] PWA install + offline load (service worker)\n- [ ] Backup/restore tested in CI (T4); weekly \"backup ho gaya?\" nudge\n- [ ] Export CSV + JSON with a human-readable header\n- [ ] Storage-full and private-mode handling with a plain message\n- [ ] Optional 4-digit PIN on launch (risk R7)\n\n**Exit:** airplane mode for a full day of entries → reconnect/reload → nothing lost."
+    },
+    {
+      "title": "Phase 12 — Proof: sharing, receipts, tamper-evident log",
+      "labels": ["phase:12", "tier:proof", "type:feature", "p2"],
+      "body": "Goal: evidence a customer and a judge can both accept.\n\n**Scope**\n- [ ] Shareable statement link/image (no login for the customer)\n- [ ] Nearby/WhatsApp share of a single entry receipt\n- [ ] Hash chain over entries (each entry commits to the previous) so history can be shown as unedited\n- [ ] \"Kitne customers ne dekha\" counters for the pilot\n\n**Exit:** a customer can verify a balance without installing anything."
+    },
+    {
+      "title": "Phase 13 — Smart: insights & credit readiness",
+      "labels": ["phase:13", "tier:smart", "type:feature", "p2"],
+      "body": "Goal: reasons to open the app on a quiet afternoon.\n\n**Scope**\n- [ ] Debtor ageing, weekly trend, best/worst payers (`analytics.js`, `Charts.jsx` exist)\n- [ ] Item memory (\"atta aur tel\" → last price suggestion)\n- [ ] Credit-readiness score from payment history, clearly labelled as *not* a loan offer\n- [ ] One insight, not a dashboard: \"Ramesh 3 hafte se nahi aaya\"\n\n**Exit:** each insight is actionable in one tap, and none of them can change a balance.\n\nCut first if time is short (tier order)."
+    },
+    {
+      "title": "Phase 14 — WhatsApp/SMS reminders + UPI reconciliation",
+      "labels": ["phase:14", "tier:proof", "type:infra", "p2", "needs-human"],
+      "body": "Goal: money moves and messages arrive, with proof.\n\n**Scope**\n- [ ] WhatsApp Cloud API (or SMS) transport behind one `MessageProvider` interface\n- [ ] Template approval, opt-out keyword, suppression list, send window (privacy §7)\n- [ ] UPI collect/intent + webhook; mark a payment entry as *verified* vs *manual*\n- [ ] Reconciliation mismatch report (paid but not recorded, recorded but not paid)\n- [ ] Mock adapters so the demo never depends on a vendor\n\n**Exit:** sandbox end-to-end: reminder sent, STOP honoured, UPI payment matched to the right customer.\n\nDepends on: Phase 7, Phase 1 UPI/WhatsApp keys."
+    },
+    {
+      "title": "Phase 15 — Pilot hardening & launch with 10 shops",
+      "labels": ["phase:15", "tier:proof", "type:infra", "p0", "needs-human"],
+      "body": "Goal: two weeks with real shops, real money, no incident.\n\n**Scope**\n- [ ] Security pass: no secrets in bundle, no PII in logs, deps audited\n- [ ] DPDP checklist signed: notice, purpose, erasure, grievance contact\n- [ ] Onboarding: 5-minute setup, printed Kannada/Hindi one-pager, consent line on the sheet\n- [ ] Metrics: entries/day vs paper, time per entry, wrong-entry rate, week-2 retention\n- [ ] Support: one WhatsApp number, response < 1 day, bug triage with `sev-1` rule\n- [ ] Go/no-go gate against spec §9 targets\n\n**Exit:** 10 shops, 14 days, ≥ 70% still recording entries in week 2, zero wrong-balance incidents.\n\nDepends on: all Core + Trust phases."
+    }
+  ]
+}
