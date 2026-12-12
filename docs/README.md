@@ -58,8 +58,9 @@ Phase 3; the prototype is the reference, not `src/`.
 | 3 — Tamper-evident ledger engine | [10-ledger-engine.md](10-ledger-engine.md), `src/ledger/` | done |
 | 4 — Deterministic numbers + NLU | [11-nlu.md](11-nlu.md), `src/nlu/` | done |
 | 6 — App shell, onboarding, voice entry, PWA | [12-app-shell.md](12-app-shell.md), `src/app/` | done, browser-verified |
+| 5 — Voice loop, confidence gate, read-back | [13-voice-loop.md](13-voice-loop.md), `src/app/lib/voice/` | done (relay/Gnani key needed for real STT/TTS; text-baseline noise recorded) |
 
-`npm test` covers all three layers (104 tests); `npm run build` emits the app shell plus the
+`npm test` covers all layers (119 tests); `npm run build` emits the app shell plus the
 developer ledger inspector.
 
 ## What this prototype is, honestly

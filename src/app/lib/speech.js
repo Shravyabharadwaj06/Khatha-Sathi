@@ -1,24 +1,45 @@
-// Browser speech, behind one small interface. The app always has a typed fallback,
-// so a missing Web Speech API is a downgrade, never a dead end.
+// Voice entry point. Chooses Gnani streaming ASR when a relay is configured, otherwise the
+// browser's Web Speech API. TTS is delegated to the cached Gnani/browser module.
 
 import { speechLang } from './i18n.js';
+import { gnaniConfigured, voiceRuntime } from './voice/config.js';
+import { createGnaniRecognizer } from './voice/gnani.js';
+import { speak, speakText, stopSpeaking, synthesisSupport as ttsSupport, warmPhrases, clearSpeechCache } from './voice/tts.js';
 
-export function speechRecognitionSupport() {
+export { speak, speakText, stopSpeaking, warmPhrases, clearSpeechCache };
+
+export function browserRecognitionSupport() {
   if (typeof window === 'undefined') return false;
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 }
 
-export function synthesisSupport() {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+export function speechRecognitionSupport() {
+  const mic = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
+  return Boolean(gnaniConfigured() ? mic : browserRecognitionSupport());
 }
 
-/** Turn a live recognizer into a stop() handle, or null when the browser cannot listen. */
-export function createRecognizer({ lang = 'hi', onInterim, onFinal, onEnd, onError } = {}) {
-  if (!speechRecognitionSupport()) return null;
+export function synthesisSupport() {
+  return ttsSupport();
+}
+
+export function voiceStatus() {
+  return {
+    ...voiceRuntime(),
+    browserSTT: browserRecognitionSupport(),
+    browserTTS: typeof window !== 'undefined' && 'speechSynthesis' in window,
+    stt: gnaniConfigured() ? 'gnani' : 'browser',
+    tts: ttsSupport() ? (gnaniConfigured() ? 'gnani' : 'browser') : 'none'
+  };
+}
+
+/** Browser Web Speech recognizer. Hot words are a Gnani feature; this provider ignores them. */
+function createBrowserRecognizer({ lang = 'hi', onInterim, onFinal, onEnd, onError } = {}) {
+  if (!browserRecognitionSupport()) return null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rec = new SR();
   let finalText = '';
-  let stopped = false;
+  let aborted = false;
+  let ended = false;
 
   rec.lang = speechLang(lang);
   rec.interimResults = true;
@@ -37,17 +58,19 @@ export function createRecognizer({ lang = 'hi', onInterim, onFinal, onEnd, onErr
   };
 
   rec.onerror = (event) => {
-    const code = event?.error || 'unknown';
-    onError?.(code);
+    onError?.(event?.error || 'unknown');
   };
 
   rec.onend = () => {
-    if (stopped) return;
-    onFinal?.(finalText.trim());
-    onEnd?.(finalText.trim());
+    if (aborted || ended) return;
+    ended = true;
+    const value = finalText.trim();
+    onFinal?.(value);
+    onEnd?.(value);
   };
 
   return {
+    provider: 'browser',
     start() {
       try {
         rec.start();
@@ -58,14 +81,25 @@ export function createRecognizer({ lang = 'hi', onInterim, onFinal, onEnd, onErr
       }
     },
     stop() {
-      stopped = false;
       try { rec.stop(); } catch { /* already stopped */ }
     },
     abort() {
-      stopped = true;
+      aborted = true;
       try { rec.abort(); } catch { /* already stopped */ }
     }
   };
+}
+
+/**
+ * Start one recognition session. `hotwords` are forwarded to Gnani as keyterms.
+ * Returns a handle or null when neither provider can listen.
+ */
+export function createRecognizer({ lang = 'hi', hotwords = [], ...callbacks } = {}) {
+  if (gnaniConfigured()) {
+    const gnani = createGnaniRecognizer({ lang, hotwords, ...callbacks });
+    if (gnani) return gnani;
+  }
+  return createBrowserRecognizer({ lang, ...callbacks });
 }
 
 /** Ask for the microphone once, then release it. Resolves to 'granted' | 'denied' | 'unsupported'. */
@@ -78,22 +112,4 @@ export async function requestMicPermission() {
   } catch {
     return 'denied';
   }
-}
-
-export function speak(text, lang = 'hi') {
-  if (!synthesisSupport() || !text) return false;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = speechLang(lang);
-    utter.rate = 0.95;
-    window.speechSynthesis.speak(utter);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function stopSpeaking() {
-  try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
 }

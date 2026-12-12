@@ -1,0 +1,303 @@
+// Gnani Prisma streaming ASR through the local relay.
+//
+// The browser cannot set Gnani's auth header, so audio and JSON go through
+// `scripts/voice-relay.mjs`. This adapter speaks Gnani's documented realtime protocol:
+// 16 kHz mono PCM16, 1,024-byte frames, `transcript` / `processing` / `error` messages.
+// If the relay is absent, the app stays on browser speech.
+
+import { speechLang } from '../i18n.js';
+import { gnaniSttUrl } from './config.js';
+
+const FRAME_BYTES = 1024;
+const FRAME_MS = 32;
+const SPEECH_TIMEOUT_MS = 12_000;
+const MAX_SESSION_MS = 25_000;
+const FINAL_SETTLE_MS = 900;
+
+/** Normalize a Gnani server message into the small vocabulary the app uses. */
+export function parseGnaniMessage(raw) {
+  let msg = raw;
+  if (typeof raw === 'string') {
+    try { msg = JSON.parse(raw); } catch { return { type: 'unknown' }; }
+  }
+  if (!msg || typeof msg !== 'object') return { type: 'unknown' };
+  if (msg.type === 'transcript') {
+    return {
+      type: 'transcript',
+      text: String(msg.text || '').trim(),
+      final: msg.is_final !== false,
+      detectedLanguage: msg.detected_language_code || null,
+      latency: Number(msg.latency) || null
+    };
+  }
+  if (msg.type === 'processing' || msg.type === 'speech_start' || msg.type === 'vad_start') {
+    return { type: 'speech', raw: msg.type };
+  }
+  if (msg.type === 'error') {
+    return { type: 'error', message: String(msg.message || msg.error || 'STT error') };
+  }
+  if (msg.type === 'session_end') return { type: 'session_end', reason: msg.reason || '' };
+  if (msg.type === 'connected') return { type: 'connected', config: msg.config || null };
+  return { type: 'unknown', raw: msg.type || '' };
+}
+
+/** Header/query value for name hot-words. JSON with unicode escapes is header-safe. */
+export function hotwordPayload(hotwords = []) {
+  const words = [...new Set((hotwords || []).map((w) => String(w ?? '').trim()).filter(Boolean))].slice(0, 200);
+  return JSON.stringify(words).replace(/[\u007f-\uffff]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+function concatBytes(a, b) {
+  if (!a?.length) return b;
+  if (!b?.length) return a;
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a, 0);
+  out.set(b, a.length);
+  return out;
+}
+
+function downsample(input, sourceRate, targetRate) {
+  if (sourceRate === targetRate) return input;
+  const ratio = sourceRate / targetRate;
+  const length = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += input[j];
+    out[i] = sum / Math.max(1, end - start);
+  }
+  return out;
+}
+
+function toPcm16(input) {
+  const out = new Uint8Array(input.length * 2);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < input.length; i++) {
+    const s = Math.max(-1, Math.min(1, input[i]));
+    view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return out;
+}
+
+/**
+ * Connect mic → PCM frames → relay WebSocket → transcripts.
+ * Returns a handle with start/stop/abort, or null when the browser cannot record.
+ */
+export function createGnaniRecognizer({
+  lang = 'hi',
+  hotwords = [],
+  onInterim,
+  onFinal,
+  onEnd,
+  onError,
+  onStatus
+} = {}) {
+  if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return null;
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  const url = gnaniSttUrl({ languageCode: speechLang(lang), hotwords });
+  if (!url) return null;
+
+  let ws = null;
+  let stream = null;
+  let ctx = null;
+  let source = null;
+  let processor = null;
+  let sink = null;
+  let sendTimer = null;
+  let settleTimer = null;
+  let speechTimer = null;
+  let maxTimer = null;
+  let pending = new Uint8Array(0);
+  let finalText = '';
+  let started = false;
+  let stopped = false;
+  let finished = false;
+  let gotSpeech = false;
+  let startedAt = 0;
+
+  const clearTimers = () => {
+    clearInterval(sendTimer); sendTimer = null;
+    clearTimeout(settleTimer); settleTimer = null;
+    clearTimeout(speechTimer); speechTimer = null;
+    clearTimeout(maxTimer); maxTimer = null;
+  };
+
+  const cleanupAudio = () => {
+    try { processor?.disconnect(); } catch { /* ignore */ }
+    try { source?.disconnect(); } catch { /* ignore */ }
+    try { sink?.disconnect(); } catch { /* ignore */ }
+    try { stream?.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    try { ctx?.close(); } catch { /* ignore */ }
+    processor = null; source = null; sink = null; stream = null; ctx = null;
+  };
+
+  const finish = (text, error) => {
+    if (finished) return;
+    finished = true;
+    clearTimers();
+    cleanupAudio();
+    try { ws?.close(); } catch { /* ignore */ }
+    ws = null;
+    if (error) onError?.(error);
+    const value = String(text ?? finalText).trim();
+    onFinal?.(value);
+    onEnd?.(value);
+  };
+
+  const flush = () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    while (pending.length >= FRAME_BYTES) {
+      const frame = pending.slice(0, FRAME_BYTES);
+      pending = pending.slice(FRAME_BYTES);
+      try { ws.send(frame); } catch { /* socket closed; onclose handles it */ }
+    }
+  };
+
+  const start = async () => {
+    if (started) return true;
+    started = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    } catch (err) {
+      const code = err?.name === 'NotAllowedError' ? 'not-allowed' : 'mic-failed';
+      onError?.(code);
+      onEnd?.('');
+      return false;
+    }
+
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      cleanupAudio();
+      onError?.('network');
+      onEnd?.('');
+      return false;
+    }
+    ws.binaryType = 'arraybuffer';
+    startedAt = Date.now();
+
+    ws.onopen = () => {
+      onStatus?.('connected');
+      // The mic stream was already obtained; build the graph now that the socket is live.
+      (async () => {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          ctx = new Ctx({ sampleRate: 16000, latencyHint: 'interactive' });
+          if (ctx.state === 'suspended') await ctx.resume();
+          source = ctx.createMediaStreamSource(stream);
+          processor = ctx.createScriptProcessor(4096, 1, 1);
+          sink = ctx.createGain();
+          sink.gain.value = 0;
+          processor.onaudioprocess = (event) => {
+            if (stopped || finished) return;
+            const input = event.inputBuffer.getChannelData(0);
+            const down = downsample(input, ctx?.sampleRate || 16000, 16000);
+            pending = concatBytes(pending, toPcm16(down));
+            if (pending.length > FRAME_BYTES * 64) pending = pending.slice(pending.length - FRAME_BYTES * 32);
+          };
+          source.connect(processor);
+          processor.connect(sink);
+          sink.connect(ctx.destination);
+          sendTimer = setInterval(flush, FRAME_MS);
+          speechTimer = setTimeout(() => {
+            if (!gotSpeech && !finished) {
+              onError?.('timeout');
+              finish('');
+            }
+          }, SPEECH_TIMEOUT_MS);
+          maxTimer = setTimeout(() => { if (!finished) stop(); }, MAX_SESSION_MS);
+        } catch {
+          onError?.('audio-failed');
+          finish('');
+        }
+      })();
+    };
+
+    ws.onmessage = (event) => {
+      const msg = parseGnaniMessage(event.data);
+      if (msg.type === 'speech') {
+        gotSpeech = true;
+        clearTimeout(speechTimer); speechTimer = null;
+        onStatus?.('speech');
+        return;
+      }
+      if (msg.type === 'transcript') {
+        gotSpeech = true;
+        clearTimeout(speechTimer); speechTimer = null;
+        if (msg.text) {
+          finalText = `${finalText} ${msg.text}`.trim();
+          onInterim?.(finalText);
+          clearTimeout(settleTimer);
+          // Gnani VAD already closes an utterance. A short settle lets a two-clause
+          // sentence arrive as one read-back instead of cutting at the first pause.
+          settleTimer = setTimeout(() => {
+            if (!finished) {
+              if (typeof ws?.send === 'function') {
+                try { ws.send(JSON.stringify({ type: 'commit' })); } catch { /* ignore */ }
+              }
+              finish(finalText);
+            }
+          }, FINAL_SETTLE_MS);
+        }
+        return;
+      }
+      if (msg.type === 'error') {
+        onError?.('stt-error');
+        finish(finalText, 'stt-error');
+        return;
+      }
+      if (msg.type === 'session_end') {
+        if (finalText) finish(finalText);
+        else { onError?.('timeout'); finish(''); }
+      }
+    };
+
+    ws.onerror = () => {
+      if (!finished) {
+        onError?.('network');
+        finish(finalText, 'network');
+      }
+    };
+
+    ws.onclose = () => {
+      if (!finished && !stopped) {
+        if (finalText) finish(finalText);
+        else { onError?.('network'); finish(''); }
+      }
+    };
+
+    return true;
+  };
+
+  const stop = () => {
+    if (!started || finished) return;
+    stopped = true;
+    clearInterval(sendTimer); sendTimer = null;
+    clearTimeout(speechTimer); speechTimer = null;
+    clearTimeout(maxTimer); maxTimer = null;
+    cleanupAudio();
+    try {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'commit' }));
+    } catch { /* ignore */ }
+    // Give the final transcript a moment, then close with whatever we have.
+    settleTimer = setTimeout(() => {
+      if (!finished) {
+        if (finalText) finish(finalText);
+        else { onError?.(Date.now() - startedAt < SPEECH_TIMEOUT_MS ? 'heard-nothing' : 'timeout'); finish(''); }
+      }
+    }, 1500);
+  };
+
+  const abort = () => {
+    stopped = true;
+    finished = true;
+    clearTimers();
+    cleanupAudio();
+    try { ws?.close(); } catch { /* ignore */ }
+    ws = null;
+  };
+
+  return { start, stop, abort, provider: 'gnani' };
+}

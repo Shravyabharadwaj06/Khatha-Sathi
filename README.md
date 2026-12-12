@@ -1,15 +1,18 @@
-# Khata Saathi — Voice Khata for kirana stores
+# Khatha-Sathi — Voice khata for kirana stores
 
-Speak or type a sentence in Hinglish / Hindi / English ("Ramesh ka teen sau chalis udhaar") and it is turned
-into a ledger entry, with balances, history and CSV export.
+Speak or type in Kannada / Hindi / English ("Ramesh ka teen sau chalis udhaar") to record
+udhaar, payments, balance checks, corrections and undo — with a tamper-evident ledger and a
+spoken read-back.
 
-## Run (one command, no keys needed)
+## Run
 
 ```bash
-docker compose up --build
+npm install
+npm start          # http://localhost:3000
 ```
 
-Open http://localhost:3000. Without Docker: `npm install && npm start`.
+No API key is required. Without a Gnani relay the app uses browser Web Speech STT/TTS and typed
+fallback. Demo data: `http://localhost:3000/?demo=1`.
 
 ## Project docs (start here)
 
@@ -23,22 +26,33 @@ Phase 1 is planned on paper before more UI: **[docs/](docs/README.md)**
 | [`docs/04-privacy-consent.md`](docs/04-privacy-consent.md) | Data map, consent scripts, opt-out |
 | [`docs/05-risks.md`](docs/05-risks.md) | Top risks, one mitigation each |
 | [`docs/06-keys-and-access.md`](docs/06-keys-and-access.md) | Gnani / LLM / WhatsApp / UPI access checklist |
+| [`docs/12-app-shell.md`](docs/12-app-shell.md) | App shell, onboarding, PWA |
+| [`docs/13-voice-loop.md`](docs/13-voice-loop.md) | Voice loop, confidence gate, read-back/cancel, noise baseline |
 | [`docs/board.md`](docs/board.md) | The 15-phase board |
 | [`design/`](design/prototype.html) | Phase 2: 16 wireframes, component gallery, clickable prototype ([tokens](design/tokens.css) · [wireframes](design/wireframes.html) · [components](design/components.html)) |
 
-Checks: `npm test` (unit), `npm run testset:validate` (benchmark coverage), `npm run build`.
-The test set lives in [`testset/`](testset/README.md); audio is git-ignored on purpose.
+Checks:
 
-## What was built in this hackathon (new code)
+```bash
+npm test                 # unit + voice/NLU/ledger tests
+npm run build            # production build
+npm run noise:baseline   # parser-only noise baseline (no mic required)
+```
 
-| File | What it does |
+For real Gnani voice, run the relay with `GNANI_API_KEY` set and point the app at it with
+`VITE_GNANI_RELAY_URL` (see [`docs/06-keys-and-access.md`](docs/06-keys-and-access.md) and
+[`docs/13-voice-loop.md`](docs/13-voice-loop.md)). Audio recordings are git-ignored.
+
+## What the app includes
+
+| Area | What it does |
 |---|---|
-| `src/lib/numberParser.js` | Amounts from digits (Latin/Devanagari/Kannada) and number words: "teen sau chaalis", "dedh sau", "sadhe teen sau", "do lakh", "three hundred forty" |
-| `src/lib/nluParser.js` | Intent (udhaar / payment / balance), fuzzy customer matching for noisy speech ("rammesh" → Ramesh), new-customer detection, item notes, issue reporting |
-| `src/lib/ledger.js` | Entries as the single source of truth, derived balances, add/delete, summaries, CSV export, localStorage persistence |
-| `src/lib/speech.js` | Browser Web Speech STT/TTS wrapper and a "cloud voice key not set" status |
-| `src/main.jsx` | App: voice + typed input, editable review screen, customers, history, undo/delete, reset demo data |
-| `tests/parser.test.js` | 16 unit tests (`npm test`) for parsing and the ledger |
+| `src/nlu/` | Deterministic number parsing + intent parsing (credit/payment/balance/undo/correction), ambiguity asks |
+| `src/ledger/` | Append-only tamper-evident ledger (hash chain), derived balances/ageing, undo/correction events |
+| `src/app/` | React PWA shell: onboarding, home/customers/ask/reports, voice overlay, confirmation/read-back UI |
+| `src/app/lib/voice/` | Voice gate, Gnani streaming STT adapter, cached TTS, correction/undo target resolution |
+| `scripts/voice-relay.mjs` | Local relay that keeps `GNANI_API_KEY` server-side for Gnani STT/TTS |
+| `testset/` + `scripts/noise-test.mjs` | 60-utterance benchmark manifest and noise baseline scorer |
 
 ## Attribution
 
@@ -48,7 +62,8 @@ in `src/main.jsx` were written for this submission.
 
 ## Limits (honest)
 
-- Speech recognition is the browser's Web Speech API (best in Chrome/Edge); typed commands work everywhere.
-- A cloud engine such as Gnani is not connected yet; with `VITE_GNANI_API_KEY` unset the app says so and uses browser voice.
-- Number words are covered up to lakhs; Kannada number words are not covered (Kannada digits are).
+- Without a Gnani relay/key, speech uses the browser Web Speech API (best in Chrome/Edge); typed commands work everywhere.
+- Real Gnani STT/TTS needs `GNANI_API_KEY` in the relay environment and `VITE_GNANI_RELAY_URL` in the app. Keys are never committed.
+- Noise round 1 audio evidence is pending; the committed baseline is parser-only (see `docs/13-voice-loop.md`).
 - Data lives in the browser (localStorage), no server or multi-device sync.
+- Number words are covered up to lakhs; Kannada number words are not covered (Kannada digits are).

@@ -18,6 +18,9 @@ export default function VoiceOverlay({
   state = 'listening',
   transcript = '',
   error = '',
+  question = '',
+  choices = [],
+  onChoice,
   onCancel,
   onRetry,
   onTypedSubmit
@@ -32,6 +35,7 @@ export default function VoiceOverlay({
 
   useEffect(() => {
     if (state === 'error') setTyping(true);
+    if (state !== 'error') setTyping(false);
   }, [state]);
 
   const submit = (event) => {
@@ -45,6 +49,7 @@ export default function VoiceOverlay({
 
   const listening = state === 'listening';
   const thinking = state === 'thinking';
+  const clarifying = state === 'clarify';
 
   return (
     <div className={`voice-overlay voice-overlay--${state}`} role="dialog" aria-modal="true" aria-label={t(lang, 'voice.speakNow')}>
@@ -63,16 +68,39 @@ export default function VoiceOverlay({
         </div>
 
         <p className="voice-overlay__state">
-          {listening ? t(lang, 'voice.listening') : thinking ? t(lang, 'voice.thinking') : t(lang, 'voice.retry')}
+          {listening
+            ? t(lang, 'voice.listening')
+            : thinking
+              ? t(lang, 'voice.thinking')
+              : clarifying
+                ? t(lang, 'gate.clarifyTitle')
+                : t(lang, 'voice.retry')}
         </p>
 
         {listening ? <Wave active /> : null}
 
         <div className={`voice-transcript${transcript ? ' has-text' : ''}`} aria-live="polite">
-          {transcript || (state === 'error' ? error : t(lang, 'voice.example'))}
+          {clarifying && question
+            ? <span className="voice-question">{question}</span>
+            : transcript || (state === 'error' ? error : t(lang, 'voice.example'))}
         </div>
 
-        {state === 'error' ? (
+        {clarifying && choices.length ? (
+          <div className="voice-choices" role="group" aria-label={t(lang, 'gate.clarifyTitle')}>
+            {choices.map((choice) => (
+              <button
+                key={`${choice.kind}-${choice.value}`}
+                type="button"
+                className="voice-choice"
+                onClick={() => { feedback.tap(); onChoice?.(choice); }}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {state === 'error' || clarifying ? (
           <div className="voice-overlay__actions">
             <button type="button" className="voice-ghost-btn" onClick={onRetry}>
               <RotateCcw size={18} /> {t(lang, 'voice.tryAgain')}
@@ -87,7 +115,7 @@ export default function VoiceOverlay({
           </p>
         )}
 
-        {!typing && listening ? (
+        {!typing && (listening || clarifying) ? (
           <button type="button" className="voice-type-link" onClick={() => { feedback.tap(); setTyping(true); }}>
             <Keyboard size={17} /> {t(lang, 'voice.typeInstead')}
           </button>
