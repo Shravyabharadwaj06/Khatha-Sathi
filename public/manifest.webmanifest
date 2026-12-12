@@ -1,0 +1,22 @@
+{
+  "name": "Khatha-Sathi — Voice Khata",
+  "short_name": "Khatha-Sathi",
+  "description": "Speak one sentence to write a kirana shop khata entry. Balances, overdue money and reports stay on this phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F0",
+  "theme_color": "#FAF7F0",
+  "lang": "hi",
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

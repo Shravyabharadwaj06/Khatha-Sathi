@@ -1,0 +1,985 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useApp } from './store.jsx';
+import { useRoute, navigate } from './lib/router.js';
+import { t } from './lib/i18n.js';
+import { buildDraft, findCustomerByName } from './lib/draft.js';
+import { feedback } from './lib/feedback.js';
+import { rupees } from './lib/format.js';
+import {
+  createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases
+} from './lib/speech.js';
+import {
+  gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor
+} from './lib/voice/gate.js';
+import {
+  findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets
+} from './lib/voice/targets.js';
+import { parseEntry } from '../nlu/parse.js';
+import Onboarding from './screens/Onboarding.jsx';
+import Home from './screens/Home.jsx';
+import Customers from './screens/Customers.jsx';
+import Ask from './screens/Ask.jsx';
+import Reports from './screens/Reports.jsx';
+import AuditTrail from './screens/AuditTrail.jsx';
+import DisputesInbox from './screens/DisputesInbox.jsx';
+import SettingsScreen from './screens/Settings.jsx';
+import LockScreen from './screens/LockScreen.jsx';
+import VoiceOverlay from './components/VoiceOverlay.jsx';
+import ConfirmSheet from './components/ConfirmSheet.jsx';
+import BalanceSheet from './components/BalanceSheet.jsx';
+import ReadbackBar from './components/ReadbackBar.jsx';
+import PinGate from './components/PinGate.jsx';
+import BottomNav from './components/BottomNav.jsx';
+import Toast from './components/Toast.jsx';
+
+const IDLE = { mode: 'idle' };
+const READBACK_WINDOW_MS = 6000;
+
+function draftFromPayload(payload, customers) {
+  const existing = payload.customerId ? customers.find((c) => c.id === payload.customerId) : null;
+  return {
+    type: payload.type,
+    hasIntent: true,
+    unsupported: false,
+    customer: existing
+      ? { id: existing.id, name: existing.name, isNew: false }
+      : payload.newCustomerName
+        ? { id: null, name: payload.newCustomerName, isNew: true }
+        : null,
+    isNewCustomer: Boolean(!existing && payload.newCustomerName),
+    amount: payload.amount,
+    amountOptions: [],
+    note: payload.note || null,
+    needs: [],
+    confidence: 1,
+    transcript: payload.transcript || ''
+  };
+}
+
+export default function App() {
+  const app = useApp();
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast } = app;
+  const route = useRoute();
+  const lang = settings.language;
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+
+  const [flow, setFlow] = useState(IDLE);
+  const flowRef = useRef(IDLE);
+  flowRef.current = flow;
+
+  const [readback, setReadback] = useState(null);
+  const [pinGate, setPinGate] = useState(null);
+  const readbackRef = useRef({ data: null, timer: null, rec: null, seq: 0 });
+  const lastReadbackRef = useRef(null);
+  const clarifyCtxRef = useRef(null);
+  const warmedRef = useRef(new Set());
+  const recRef = useRef(null);
+  const sessionRef = useRef(0);
+
+  const stopRecognizer = () => {
+    try { recRef.current?.abort(); } catch { /* ignore */ }
+    recRef.current = null;
+  };
+
+  const stopReadback = () => {
+    const state = readbackRef.current;
+    clearTimeout(state.timer);
+    state.timer = null;
+    try { state.rec?.abort(); } catch { /* ignore */ }
+    state.rec = null;
+    state.data = null;
+    state.seq += 1;
+    setReadback(null);
+  };
+
+  useEffect(() => () => {
+    stopRecognizer();
+    stopSpeaking();
+    const state = readbackRef.current;
+    clearTimeout(state.timer);
+    try { state.rec?.abort(); } catch { /* ignore */ }
+    try { state.rec?.stop(); } catch { /* ignore */ }
+  }, []);
+
+  const closeFlow = () => {
+    sessionRef.current += 1;
+    clarifyCtxRef.current = null;
+    stopRecognizer();
+    stopSpeaking();
+    setFlow(IDLE);
+  };
+
+  const openBalance = (customerId, language) => {
+    const customer = customers.find((c) => c.id === customerId) || null;
+    if (!customer) {
+      setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'ask.notFound') });
+      feedback.error();
+      return;
+    }
+    const balance = customer.balance || 0;
+    const sentence = balance > 0
+      ? t(language, 'ask.balanceIs', { name: customer.name, amount: rupees(balance) })
+      : balance < 0
+        ? t(language, 'ask.advance', { name: customer.name, amount: rupees(Math.abs(balance)) })
+        : t(language, 'ask.noDues', { name: customer.name });
+    clarifyCtxRef.current = null;
+    setFlow({ mode: 'balance', customerId: customer.id, name: customer.name });
+    feedback.success();
+    speakText(sentence, language).catch(() => {});
+  };
+
+  const showBalanceCustomer = (parsed, language) => {
+    const gate = { level: 'medium', code: 'customer_missing', confidence: 0 };
+    const clarify = clarifyFor(gate, parsed, {}, language, customers);
+    setFlow({
+      mode: 'voice',
+      state: 'clarify',
+      transcript: '',
+      question: clarify.question,
+      choices: clarify.choices,
+      gate,
+      parsed,
+      draft: null,
+      language,
+      intentContext: 'balance'
+    });
+    clarifyCtxRef.current = { gate, draft: null, language, intentContext: 'balance' };
+    speakText(clarify.question, language).catch(() => {});
+  };
+
+  const handleBalance = (parsed, language) => {
+    const candidates = parsed.customer?.candidates || [];
+    if (parsed.customer?.id) {
+      openBalance(parsed.customer.id, language);
+      return;
+    }
+    if (candidates.length >= 2) {
+      const gate = { level: 'medium', code: 'customer_ambiguous', confidence: parsed.confidence, candidates };
+      const clarify = clarifyFor(gate, parsed, { customer: { candidates } }, language, customers);
+      setFlow({
+        mode: 'voice',
+        state: 'clarify',
+        transcript: '',
+        question: clarify.question,
+        choices: clarify.choices,
+        gate,
+        parsed,
+        draft: null,
+        language,
+        intentContext: 'balance'
+      });
+      clarifyCtxRef.current = { gate, draft: null, language, intentContext: 'balance' };
+      speakText(clarify.question, language).catch(() => {});
+      return;
+    }
+    const customer = findCustomerByName(parsed.customer?.name || '', customers);
+    if (customer) {
+      openBalance(customer.id, language);
+      return;
+    }
+    showBalanceCustomer(parsed, language);
+  };
+
+  const needsOwnerApproval = (draft) => {
+    if (!settings.staffMode || !settings.staffName?.trim()) return false;
+    if (draft.type === 'writeoff') return false; // already PIN-gated
+    const amount = Number(draft.amount);
+    return Number.isFinite(amount) && amount > (settings.approvalThreshold ?? 500);
+  };
+
+  const commitDraft = (draft, { language = lang } = {}) => {
+    // Sensitive action (write-off) is gated by the PIN; PinGate also accepts a spoken PIN.
+    if (draft.type === 'writeoff' && settings?.pinHash) {
+      setPinGate({ language, draft, kind: 'writeoff' });
+      return;
+    }
+    // Phase 9 — staff entries above the owner's approval threshold go to the owner.
+    if (needsOwnerApproval(draft)) {
+      setPinGate({ language, draft, kind: 'staff' });
+      return;
+    }
+    performCommit(draft, { language });
+  };
+
+  const performCommit = (draft, { language = lang } = {}) => {
+    try {
+      let customerId = draft.customer?.id || null;
+      let customerName = draft.customer?.name || '';
+      if (!customerId && customerName) {
+        const result = addCustomer({ name: customerName });
+        customerId = result.customer.id;
+        customerName = result.customer.name;
+      }
+      if (!customerId) throw new Error('NO_CUSTOMER');
+      if (!Number.isInteger(draft.amount) || draft.amount < 1) throw new Error('NO_AMOUNT');
+
+      const data = { customerId, amount: draft.amount, source: 'voice' };
+      if (draft.type === 'writeoff') data.reason = draft.note || 'Spoken write-off';
+      else if (draft.note) data.note = draft.note;
+      if (draft.transcript) data.transcript = draft.transcript;
+
+      const event = append(draft.type, data);
+      // Phase 9 — send a receipt after a credit (consent-gated, opt-out aware).
+      if (event?.type === 'credit') {
+        try { app.sendReceipt({ customerId, amount: draft.amount }); } catch { /* never block the commit */ }
+      }
+      sessionRef.current += 1;
+      clarifyCtxRef.current = null;
+      stopRecognizer();
+      setFlow(IDLE);
+      navigate('/');
+      feedback.success();
+      notify(t(language, 'toast.recorded'), 'ok');
+      beginReadback({
+        eventId: event.id,
+        name: customerName,
+        amount: draft.amount,
+        type: draft.type,
+        language
+      });
+    } catch {
+      feedback.error();
+      notify(t(language, 'confirm.invalidCustomer'), 'error');
+    }
+  };
+
+  const beginReadback = async ({ eventId, name, amount, type, language = lang }) => {
+    stopReadback();
+    const state = readbackRef.current;
+    const seq = state.seq;
+    const data = { eventId, name, amount, type, language };
+    state.data = data;
+    lastReadbackRef.current = { eventId, at: Date.now(), name, amount, type };
+    setReadback(data);
+
+    const sentence = readbackFor(language, data);
+    const spoken = await speakText(sentence, language);
+    if (state.seq !== seq || !state.data) return;
+
+    // Only listen after the read-back actually finished. Otherwise the recognizer hears
+    // the phrase "say nahi to cancel" and cancels itself.
+    if (spoken?.ended && speechRecognitionSupport()) {
+      const recognizer = createRecognizer({
+        lang: language,
+        hotwords: ['nahi', 'cancel', 'undo', ...customers.map((c) => c.name)],
+        onFinal: (heard) => {
+          if (isCancelPhrase(heard)) cancelReadback();
+        },
+        onError: () => {}
+      });
+      if (recognizer) {
+        state.rec = recognizer;
+        recognizer.start();
+      }
+    }
+
+    state.timer = setTimeout(() => {
+      if (state.seq === seq) stopReadback();
+    }, READBACK_WINDOW_MS);
+  };
+
+  const cancelReadback = () => {
+    const data = readbackRef.current.data;
+    if (!data) return;
+    const language = data.language || lang;
+    stopReadback();
+    try {
+      app.undo(data.eventId, 'Cancelled by voice after read-back');
+      lastReadbackRef.current = null;
+      feedback.undo();
+      notify(t(language, 'readback.cancelled'), 'ok');
+      speakText(t(language, 'readback.cancelled'), language).catch(() => {});
+    } catch {
+      feedback.error();
+      notify(t(language, 'voice.error'), 'error');
+    }
+  };
+
+  const presentDraft = (draft, language = lang) => {
+    if (!draft.amount) {
+      const gate = { level: 'medium', code: 'amount_missing' };
+      const clarify = clarifyFor(gate, null, draft, language, customers);
+      setFlow({
+        mode: 'voice', state: 'clarify', transcript: draft.transcript || '',
+        question: clarify.question, choices: clarify.choices, gate, draft, language
+      });
+      clarifyCtxRef.current = { gate, draft, language };
+      speakText(clarify.question, language).catch(() => {});
+      return;
+    }
+    if (!draft.customer?.id && !draft.customer?.name) {
+      const gate = { level: 'medium', code: 'customer_missing' };
+      const clarify = clarifyFor(gate, null, draft, language, customers);
+      setFlow({
+        mode: 'voice', state: 'clarify', transcript: draft.transcript || '',
+        question: clarify.question, choices: clarify.choices, gate, draft, language
+      });
+      clarifyCtxRef.current = { gate, draft, language };
+      speakText(clarify.question, language).catch(() => {});
+      return;
+    }
+    if (!draft.type || !draft.hasIntent) {
+      const gate = { level: 'medium', code: 'intent_unknown' };
+      const clarify = clarifyFor(gate, null, draft, language, customers);
+      setFlow({
+        mode: 'voice', state: 'clarify', transcript: draft.transcript || '',
+        question: clarify.question, choices: clarify.choices, gate, draft, language
+      });
+      clarifyCtxRef.current = { gate, draft, language };
+      speakText(clarify.question, language).catch(() => {});
+      return;
+    }
+    if (draft.isNewCustomer) {
+      const gate = { level: 'medium', code: 'new_customer' };
+      const clarify = clarifyFor(gate, null, draft, language, customers);
+      setFlow({
+        mode: 'voice', state: 'clarify', transcript: draft.transcript || '',
+        question: clarify.question, choices: clarify.choices, gate, draft, language
+      });
+      clarifyCtxRef.current = { gate, draft, language };
+      speakText(clarify.question, language).catch(() => {});
+      return;
+    }
+    if (draft.type === 'writeoff') {
+      const question = t(language, 'gate.reason');
+      setFlow({ mode: 'confirm', draft });
+      clarifyCtxRef.current = null;
+      speakText(question, language).catch(() => {});
+      return;
+    }
+    commitDraft(draft, { language });
+  };
+
+  const handleClarifyChoice = (choice) => {
+    const active = flowRef.current;
+    if (active.mode !== 'voice' || active.state !== 'clarify') return;
+    const language = active.language || lang;
+    stopSpeaking();
+
+    if (active.intentContext === 'balance' && choice.kind === 'customer') {
+      openBalance(choice.value, language);
+      return;
+    }
+
+    if (!active.draft) {
+      if (choice.kind === 'customer') openBalance(choice.value, language);
+      return;
+    }
+
+    const draft = { ...active.draft, needs: [] };
+    if (choice.kind === 'amount') {
+      draft.amount = choice.value;
+      draft.amountOptions = [];
+    } else if (choice.kind === 'customer') {
+      const customer = customers.find((c) => c.id === choice.value);
+      if (!customer) return;
+      draft.customer = { id: customer.id, name: customer.name, isNew: false };
+      draft.isNewCustomer = false;
+    } else if (choice.kind === 'new_customer') {
+      if (!choice.value) {
+        draft.customer = null;
+        draft.isNewCustomer = false;
+        clarifyCtxRef.current = null;
+        setFlow({ mode: 'confirm', draft });
+        return;
+      }
+      draft.customer = { ...(draft.customer || {}), isNew: true };
+      draft.isNewCustomer = true;
+      commitDraft(draft, { language });
+      return;
+    } else if (choice.kind === 'intent') {
+      if (choice.value === 'balance') {
+        if (draft.customer?.id) openBalance(draft.customer.id, language);
+        else showBalanceCustomer(null, language);
+        return;
+      }
+      draft.type = choice.value;
+      draft.hasIntent = true;
+    }
+    presentDraft(draft, language);
+  };
+
+  const handleUndoVoice = (parsed, language) => {
+    const target = findUndoTarget({ events: app.events, lastReadback: lastReadbackRef.current });
+    if (!target) {
+      const message = t(language, 'voice.undoUnclear');
+      setFlow({ mode: 'voice', state: 'error', transcript: '', error: message });
+      feedback.error();
+      speakText(message, language).catch(() => {});
+      return;
+    }
+    try {
+      stopReadback();
+      app.undo(target.id, 'Spoken undo');
+      lastReadbackRef.current = null;
+      clarifyCtxRef.current = null;
+      feedback.undo();
+      notify(t(language, 'voice.undoneToast'), 'ok');
+      setFlow(IDLE);
+      navigate('/');
+      speakText(t(language, 'readback.undone'), language).catch(() => {});
+    } catch {
+      feedback.error();
+      notify(t(language, 'voice.error'), 'error');
+    }
+  };
+
+  const handleCorrectionVoice = (parsed, language) => {
+    const target = findCorrectionTarget({
+      parsed,
+      events: app.events,
+      lastReadback: lastReadbackRef.current
+    });
+    const patch = buildCorrectionPatch(parsed, target);
+    if (!target || !patch) {
+      const message = t(language, 'voice.correctionUnclear');
+      setFlow({ mode: 'voice', state: 'error', transcript: parsed?.customer?.name || '', error: message });
+      feedback.error();
+      speakText(message, language).catch(() => {});
+      return;
+    }
+    try {
+      stopReadback();
+      append('correction', { targetId: target.id, patch, reason: 'Spoken correction' });
+      const customerId = patch.customerId || target.data?.customerId;
+      const customer = customers.find((c) => c.id === customerId);
+      const name = customer?.name || lastReadbackRef.current?.name || '';
+      const amount = patch.amount || target.data?.amount || lastReadbackRef.current?.amount || 0;
+      const type = patch.type || target.type;
+      lastReadbackRef.current = { eventId: target.id, at: Date.now(), name, amount, type };
+      clarifyCtxRef.current = null;
+      feedback.success();
+      notify(t(language, 'voice.corrected'), 'ok');
+      setFlow(IDLE);
+      navigate('/');
+      const sentence = t(language, 'readback.corrected', { name, amount: rupees(amount) });
+      speakText(sentence, language).catch(() => {});
+    } catch {
+      feedback.error();
+      notify(t(language, 'voice.error'), 'error');
+    }
+  };
+
+  const handleVoiceCustomerCommand = (value, language) => {
+    const raw = String(value || '').trim();
+    const lower = raw.toLowerCase();
+
+    // Phase 9 — customer dispute: "dispute Ramesh", "Ramesh ne galat kaha", "Ramesh said galat".
+    const disputeMatch = raw.match(/^(?:dispute|galat)\s+(.+)$/i)
+      || raw.match(/^(.+?)\s+(?:ne|ko|hai)\s*galat/i)
+      || raw.match(/^(.+?)\s+said\s+(?:galat|wrong|incorrect|गलत)/i);
+    if (disputeMatch) {
+      const name = disputeMatch[1].trim().replace(/[.।!?]+$/, '');
+      const live = liveTargets(app.events || []).filter((e) => ['credit', 'payment', 'writeoff'].includes(e.type));
+      let target = null;
+      if (name && !/^(?:last|latest|something|this)$/i.test(name)) {
+        const customer = findCustomerByName(name, customers);
+        if (customer) {
+          const mine = live.filter((e) => e.data?.customerId === customer.id);
+          target = mine.length ? mine[mine.length - 1] : null;
+        }
+      } else {
+        const named = live.length ? live[live.length - 1] : null;
+        target = named;
+      }
+      if (!target) {
+        const message = t(language, 'dispute.noTarget');
+        setFlow({ mode: 'voice', state: 'error', transcript: raw, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return true;
+      }
+      try {
+        stopReadback();
+        app.disputeEvent({
+          targetId: target.id,
+          reason: 'Customer said galat',
+          source: 'voice',
+          channel: 'whatsapp'
+        });
+        feedback.success();
+        const customer = customers.find((c) => c.id === target.data?.customerId);
+        const msg = t(language, 'dispute.alert', { name: customer?.name || '—', amount: rupees(target.data?.amount || 0) });
+        notify(msg, 'error');
+        speakText(msg, language).catch(() => {});
+        setFlow(IDLE);
+        navigate('/');
+        return true;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return true;
+      }
+    }
+
+    const addMatch = raw.match(/^(?:add customer|new customer|naya grahak|naya customer|ಹೊಸ ಗ್ರಾಹಕ|naya graahak)\s+(.+)$/i);
+    if (addMatch) {
+      const name = addMatch[1].trim().replace(/[.。!?]+$/, '');
+      if (!name) return false;
+      try {
+        const result = addCustomer({ name });
+        feedback.success();
+        notify(t(language, result.created ? 'customers.added' : 'customers.exists'), 'ok');
+        speakText(result.created ? `${result.customer.name}` : t(language, 'customers.exists'), language).catch(() => {});
+        setFlow(IDLE);
+        navigate(`/customers/${encodeURIComponent(result.customer.id)}`);
+        return true;
+      } catch { return false; }
+    }
+    const aliasMatch = raw.match(/^(?:alias|nickname|upnaam|ಉಪನಾಮ)\s+(.+?)\s+(?:as|to|ko|ಗೆ)\s+(.+)$/i);
+    if (aliasMatch) {
+      const targetName = aliasMatch[1].trim();
+      const alias = aliasMatch[2].trim().replace(/[.।!?]+$/, '');
+      const target = findCustomerByName(targetName, customers);
+      if (target && alias) {
+        try {
+          app.updateCustomer(target.id, { alias });
+          feedback.success();
+          notify(t(language, 'customers.saved'), 'ok');
+          speakText(t(language, 'customers.saved'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(target.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
+
+    // Rename / edit customer by voice: "rename Ramesh to Ramesh Kumar", "Ramesh ka naam Ramesh Kumar karo"
+    const editMatch = raw.match(/^(?:rename|edit customer|change name)\s+(.+?)\s+(?:to|as|ko|ke|க்கு)\s+(.+)$/i) ||
+      raw.match(/^(.+?)\s+ka\s+naam\s+(.+?)\s+karo\s*$/i);
+    if (editMatch) {
+      const targetName = editMatch[1].trim();
+      const newName = editMatch[2].trim().replace(/[.।!?]+$/, '');
+      const target = findCustomerByName(targetName, customers);
+      if (target && newName) {
+        try {
+          app.updateCustomer(target.id, { name: newName });
+          feedback.success();
+          notify(t(language, 'customers.saved'), 'ok');
+          speakText(t(language, 'customers.saved'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(target.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
+
+    // Merge customer by voice: "merge Ramesh into Ramesh Kumar", "Ramesh ko Ramesh Kumar mein merge karo"
+    const mergeMatch = raw.match(/^(?:merge|combine|mix)\s+(.+?)\s+(?:into|in|ko|mein|men|ge|க்கு)\s+(.+)$/i) ||
+      raw.match(/^(.+?)\s+ko\s+(.+?)\s+mein\s+merge\s*karo\s*$/i);
+    if (mergeMatch) {
+      const fromName = mergeMatch[1].trim();
+      const intoName = mergeMatch[2].trim().replace(/[.।!?]+$/, '');
+      const from = findCustomerByName(fromName, customers);
+      const into = findCustomerByName(intoName, customers);
+      if (from && into && from.id !== into.id) {
+        try {
+          app.mergeCustomers({ fromId: from.id, intoId: into.id, reason: `Merged ${from.name} into ${into.name}` });
+          feedback.success();
+          notify(t(language, 'customers.merged'), 'ok');
+          speakText(t(language, 'customers.merged'), language).catch(() => {});
+          setFlow(IDLE);
+          navigate(`/customers/${encodeURIComponent(into.id)}`);
+          return true;
+        } catch { return false; }
+      }
+    }
+    return false;
+  };
+
+  const handleVoiceText = async (text, language = lang) => {
+    const value = String(text ?? '').trim();
+    const session = ++sessionRef.current;
+    if (!value) {
+      setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.heardNothing') });
+      feedback.error();
+      return;
+    }
+
+    stopRecognizer();
+    stopSpeaking();
+    stopReadback();
+    setFlow({ mode: 'voice', state: 'thinking', transcript: value, error: '' });
+
+    if (handleVoiceCustomerCommand(value, language)) return;
+
+    try {
+      const parsed = await parseEntry(value, {
+        customers: customers.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
+        now: Date.now()
+      });
+      if (session !== sessionRef.current) return;
+
+      if (parsed.intent === 'balance') {
+        handleBalance(parsed, language);
+        return;
+      }
+      if (parsed.intent === 'undo') {
+        handleUndoVoice(parsed, language);
+        return;
+      }
+      if (parsed.intent === 'correct') {
+        handleCorrectionVoice(parsed, language);
+        return;
+      }
+
+      const active = flowRef.current;
+      const context = active.mode === 'voice' && active.state === 'clarify'
+        ? active
+        : clarifyCtxRef.current;
+      if (context) {
+        const languageForContext = context.language || language;
+        if (context.intentContext === 'balance') {
+          const customer = parsed.customer?.id
+            ? customers.find((c) => c.id === parsed.customer.id)
+            : findCustomerByName(parsed.customer?.name || value, customers);
+          if (customer) {
+            openBalance(customer.id, languageForContext);
+            return;
+          }
+          showBalanceCustomer(parsed, languageForContext);
+          return;
+        }
+
+        if (context.gate?.code === 'new_customer' && context.draft) {
+          if (isNoPhrase(value)) {
+            clarifyCtxRef.current = null;
+            setFlow({ mode: 'confirm', draft: { ...context.draft, customer: null, isNewCustomer: false } });
+            return;
+          }
+          if (isYesPhrase(value)) {
+            commitDraft({ ...context.draft, isNewCustomer: true }, { language: languageForContext });
+            return;
+          }
+        }
+
+        if (context.draft) {
+          const draft = { ...context.draft, needs: [] };
+          let changed = false;
+          if (parsed.amount && parsed.amount !== draft.amount) {
+            draft.amount = parsed.amount;
+            draft.amountOptions = [];
+            changed = true;
+          }
+          if (parsed.customer?.id) {
+            const customer = customers.find((c) => c.id === parsed.customer.id);
+            if (customer) {
+              draft.customer = { id: customer.id, name: customer.name, isNew: false };
+              draft.isNewCustomer = false;
+              changed = true;
+            }
+          } else if (parsed.customer?.name && !draft.customer?.id) {
+            draft.customer = {
+              id: null,
+              name: parsed.customer.name,
+              isNew: true
+            };
+            draft.isNewCustomer = true;
+            changed = true;
+          }
+          if (parsed.type && ['credit', 'payment', 'writeoff'].includes(parsed.type)) {
+            draft.type = parsed.type;
+            draft.hasIntent = true;
+            changed = true;
+          }
+          if (changed) {
+            draft.transcript = [draft.transcript, value].filter(Boolean).join(' · ');
+            presentDraft(draft, languageForContext);
+            return;
+          }
+        }
+      }
+
+      const draft = buildDraft(parsed, value);
+      if (draft.unsupported) {
+        setFlow({
+          mode: 'voice',
+          state: 'error',
+          transcript: value,
+          error: t(language, 'voice.unsupportedIntent')
+        });
+        feedback.error();
+        return;
+      }
+
+      const gate = gateFor(parsed, draft);
+      if (gate.level === 'high') {
+        clarifyCtxRef.current = null;
+        commitDraft(draft, { language });
+        return;
+      }
+      if (gate.level === 'medium') {
+        if (gate.code === 'writeoff_reason') {
+          const question = t(language, 'gate.reason');
+          clarifyCtxRef.current = null;
+          setFlow({ mode: 'confirm', draft });
+          speakText(question, language).catch(() => {});
+          return;
+        }
+        const clarify = clarifyFor(gate, parsed, draft, language, customers);
+        setFlow({
+          mode: 'voice',
+          state: 'clarify',
+          transcript: value,
+          question: clarify.question,
+          choices: clarify.choices,
+          gate,
+          parsed,
+          draft,
+          language
+        });
+        clarifyCtxRef.current = { gate, parsed, draft, language };
+        speakText(clarify.question, language).catch(() => {});
+        return;
+      }
+
+      const message = t(language, 'gate.repeat');
+      setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+      feedback.error();
+      speakText(message, language).catch(() => {});
+    } catch {
+      if (session !== sessionRef.current) return;
+      setFlow({ mode: 'voice', state: 'error', transcript: value, error: t(language, 'voice.error') });
+      feedback.error();
+    }
+  };
+
+  const startVoice = (languageOverride, { keepContext = false } = {}) => {
+    const language = languageOverride || lang;
+    sessionRef.current += 1;
+    stopRecognizer();
+    stopReadback();
+    stopSpeaking();
+    if (!keepContext) clarifyCtxRef.current = null;
+    feedback.mic();
+
+    if (!speechRecognitionSupport()) {
+      setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.unsupported') });
+      return;
+    }
+
+    if (!warmedRef.current.has(language)) {
+      warmedRef.current.add(language);
+      warmPhrases([
+        t(language, 'gate.repeat'),
+        t(language, 'gate.amountMissing'),
+        t(language, 'gate.customerMissing')
+      ], language).catch(() => {});
+    }
+
+    setFlow({ mode: 'voice', state: 'listening', transcript: '', error: '' });
+    let errored = false;
+    const hotwords = [];
+    for (const customer of customers) {
+      if (customer.name) hotwords.push(customer.name);
+      for (const alias of customer.aliases || []) if (alias) hotwords.push(alias);
+    }
+    for (const w of settings.hotWords || []) if (w) hotwords.push(w);
+    const recognizer = createRecognizer({
+      lang: language,
+      hotwords,
+      onInterim: (text) => setFlow((current) => (
+        current.mode === 'voice' && current.state === 'listening'
+          ? { ...current, transcript: text }
+          : current
+      )),
+      onError: (code) => {
+        errored = true;
+        const denied = code === 'not-allowed' || code === 'service-not-allowed';
+        const timeout = code === 'timeout' || code === 'heard-nothing';
+        setFlow({
+          mode: 'voice',
+          state: 'error',
+          transcript: '',
+          error: t(language, denied ? 'voice.permissionDenied' : timeout ? 'voice.heardNothing' : 'voice.error')
+        });
+        feedback.error();
+      },
+      onEnd: (finalText) => {
+        if (errored) return;
+        if (finalText) handleVoiceText(finalText, language);
+        else {
+          setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.heardNothing') });
+          feedback.error();
+        }
+      }
+    });
+    if (!recognizer) {
+      setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.unsupported') });
+      return;
+    }
+    recRef.current = recognizer;
+    recognizer.start();
+  };
+
+  const openManual = (customer = null, type = 'credit') => {
+    feedback.tap();
+    clarifyCtxRef.current = null;
+    setFlow({
+      mode: 'confirm',
+      draft: {
+        type,
+        hasIntent: true,
+        unsupported: false,
+        customer: customer ? { id: customer.id, name: customer.name, isNew: false } : null,
+        isNewCustomer: false,
+        amount: null,
+        amountOptions: [],
+        needs: ['amount', ...(customer ? [] : ['customer'])],
+        confidence: 1,
+        transcript: ''
+      }
+    });
+  };
+
+  const handleConfirm = (payload) => {
+    commitDraft(draftFromPayload(payload, customers), { language: lang });
+  };
+
+  const finishOnboarding = (patch) => {
+    navigate('/');
+    window.setTimeout(() => startVoice(patch?.language), 420);
+  };
+
+  const balanceFlow = flow.mode === 'balance'
+    ? (() => {
+        const customer = flow.customerId
+          ? customers.find((c) => c.id === flow.customerId)
+          : findCustomerByName(flow.name, customers);
+        return { customer, row: customer ? { balance: customer.balance, ageDays: customer.ageDays } : null };
+      })()
+    : null;
+
+  if (!settings.onboarded) {
+    return (
+      <>
+        <Onboarding onFinish={finishOnboarding} />
+        <Toast toast={toast} />
+      </>
+    );
+  }
+
+  if (!ready && locked) {
+    // Ledger is encrypted at rest: nothing readable until the PIN unlocks it.
+    return (
+      <>
+        <LockScreen lang={lang} />
+        <Toast toast={toast} />
+      </>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="app app--boot" aria-busy="true">
+        <div className="lock-card"><div className="brand-mark"><span className="brand-mark__dot" /> {t(lang, 'app.name')}</div></div>
+      </div>
+    );
+  }
+
+  if (locked) {
+    return (
+      <>
+        <LockScreen lang={lang} />
+        <Toast toast={toast} />
+      </>
+    );
+  }
+
+  return (
+    <div className="app">
+      {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
+      <main className="app__main">
+        {route.name === 'home' ? (
+          <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
+        ) : null}
+        {route.name === 'customers' ? (
+          <Customers
+            param={route.param}
+            lang={lang}
+            onVoice={() => startVoice()}
+            onManual={openManual}
+          />
+        ) : null}
+        {route.name === 'ask' ? <Ask lang={lang} /> : null}
+        {route.name === 'reports' ? <Reports lang={lang} /> : null}
+        {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
+        {route.name === 'disputes' ? <DisputesInbox lang={lang} /> : null}
+        {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
+      </main>
+
+      <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
+
+      {flow.mode === 'voice' ? (
+        <VoiceOverlay
+          lang={lang}
+          state={flow.state}
+          transcript={flow.transcript}
+          error={flow.error}
+          question={flow.question}
+          choices={flow.choices}
+          onChoice={handleClarifyChoice}
+          onCancel={closeFlow}
+          onRetry={() => startVoice(flow.language || lang, { keepContext: true })}
+          onTypedSubmit={(text) => handleVoiceText(text, flow.language || lang)}
+        />
+      ) : null}
+
+      {flow.mode === 'confirm' ? (
+        <ConfirmSheet
+          draft={flow.draft}
+          lang={lang}
+          customers={customers}
+          onClose={closeFlow}
+          onConfirm={handleConfirm}
+        />
+      ) : null}
+
+      {flow.mode === 'balance' ? (
+        <BalanceSheet
+          lang={lang}
+          customer={balanceFlow?.customer}
+          row={balanceFlow?.row}
+          onClose={closeFlow}
+          onVoice={() => startVoice()}
+          onOpenCustomer={(customer) => {
+            closeFlow();
+            navigate(`/customers/${encodeURIComponent(customer.id)}`);
+          }}
+        />
+      ) : null}
+
+      {pinGate ? (
+        <PinGate
+          lang={pinGate.language}
+          pinHash={settings.pinHash}
+          title={t(pinGate.language, pinGate.kind === 'staff' ? 'pin.staffTitle' : 'pin.sensitive')}
+          onClose={() => setPinGate(null)}
+          onSuccess={() => {
+            const { language, draft } = pinGate;
+            setPinGate(null);
+            performCommit(draft, { language });
+          }}
+        />
+      ) : null}
+
+      <ReadbackBar
+        lang={lang}
+        data={readback}
+        listening={Boolean(readbackRef.current.rec)}
+        onCancel={cancelReadback}
+        onKeep={stopReadback}
+      />
+
+      <Toast toast={toast} />
+    </div>
+  );
+}

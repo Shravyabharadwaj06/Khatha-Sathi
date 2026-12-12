@@ -1,0 +1,217 @@
+// Phase 6 — app-shell logic: customer profile writes, draft building for the confirmation
+// card, trilingual copy completeness, formatting and row merging. No DOM needed.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createLedger, createLocalLedger, STORAGE_KEY } from '../src/ledger/api.js';
+import { DEMO_CUSTOMERS } from '../src/ledger/seed.js';
+import { parseEntry } from '../src/nlu/parse.js';
+import { buildDraft, findCustomerByName, suggestCustomers, amountChoices, uniqueAmounts } from '../src/app/lib/draft.js';
+import { t, DICTS, missingKeys, LANGUAGES, speechLang } from '../src/app/lib/i18n.js';
+import { mergeCustomerRows, rupees, totalOverdue, relativeDay, initials } from '../src/app/lib/format.js';
+import { hashPin, verifyPin, loadSettings, saveSettings, DEFAULT_SETTINGS } from '../src/app/lib/settings.js';
+
+const T0 = Date.UTC(2026, 11, 12, 4, 30, 0);
+
+function fakeStorage() {
+  const map = new Map();
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
+    _map: map
+  };
+}
+
+/* ------------------------------------------------------------------ customers API */
+
+test('addCustomer: creates a profile, dedupes normalized names, and emits', () => {
+  const ledger = createLedger();
+  const kinds = [];
+  ledger.subscribe((payload) => kinds.push(payload.kind));
+
+  const first = ledger.addCustomer({ name: '  Ramesh   Kumar ', phone: '98450 11221' });
+  assert.equal(first.created, true);
+  assert.equal(first.customer.name, 'Ramesh Kumar');
+  assert.equal(first.customer.id, 'c_ramesh_kumar');
+  assert.equal(first.customer.phone, '98450 11221');
+  assert.deepEqual(first.customer.aliases, ['ramesh kumar']);
+
+  const again = ledger.addCustomer({ name: 'ramesh kumar' });
+  assert.equal(again.created, false);
+  assert.equal(again.customer.id, first.customer.id);
+
+  const viaAlias = ledger.addCustomer({ name: 'Ramesh K', aliases: ['Ramesh Kumar'] });
+  assert.equal(viaAlias.created, false);
+  assert.equal(viaAlias.customer.id, first.customer.id);
+
+  assert.equal(ledger.getCustomers().length, 1);
+  assert.deepEqual(kinds, ['customer']);
+
+  const event = ledger.append('credit', { customerId: first.customer.id, amount: 340 });
+  assert.equal(event.data.customerId, first.customer.id);
+  assert.equal(ledger.getBalances()[0].balance, 340);
+});
+
+test('addCustomer: ids stay unique across names that slug the same, and empty names are rejected', () => {
+  const ledger = createLedger();
+  const a = ledger.addCustomer({ name: 'Ramesh' });
+  const b = ledger.addCustomer({ name: 'Ramesh K' });
+  assert.notEqual(a.customer.id, b.customer.id);
+  assert.throws(() => ledger.addCustomer({ name: '   ' }), /name is required/);
+});
+
+test('updateShop: updates name/language metadata and emits; getCustomers returns every profile', () => {
+  const ledger = createLedger();
+  assert.equal(ledger.getCustomers().length, 0);
+  ledger.addCustomer({ name: 'Lakshmi' });
+  ledger.addCustomer({ name: 'Anil', aliases: ['aneel'] });
+  assert.equal(ledger.getCustomers().length, 2);
+
+  const shop = ledger.updateShop({ name: 'Sri Lakshmi Stores', language: 'kn' });
+  assert.equal(shop.name, 'Sri Lakshmi Stores');
+  assert.equal(shop.language, 'kn');
+  assert.throws(() => ledger.updateShop({ name: '  ' }), /cannot be empty/);
+});
+
+test('createLocalLedger: a new customer is persisted next to the event log', () => {
+  const storage = fakeStorage();
+  const ledger = createLocalLedger({
+    storage,
+    seed: () => ({
+      version: 1,
+      shop: { id: 's', name: 'Test Shop', language: 'hi', currency: 'INR', createdAt: 0 },
+      customers: [],
+      suppliers: [],
+      events: [],
+      supplierEvents: []
+    })
+  });
+  ledger.addCustomer({ name: 'Meena', phone: '98450 00000' });
+  const saved = JSON.parse(storage.getItem(STORAGE_KEY));
+  assert.equal(saved.customers.length, 1);
+  assert.equal(saved.customers[0].name, 'Meena');
+});
+
+/* ------------------------------------------------------------------ draft builder */
+
+test('buildDraft: keeps a confident parsed entry ready to confirm', async () => {
+  const parsed = await parseEntry('Ramesh ka teen sau chalis udhaar', { customers: DEMO_CUSTOMERS, now: T0 });
+  const draft = buildDraft(parsed, 'Ramesh ka teen sau chalis udhaar', { now: T0 });
+  assert.equal(draft.type, 'credit');
+  assert.equal(draft.amount, 340);
+  assert.equal(draft.customer.id, 'c_ramesh');
+  assert.equal(draft.isNewCustomer, false);
+  assert.deepEqual(draft.needs, []);
+  assert.equal(draft.unsupported, false);
+});
+
+test('buildDraft: exposes two amount buttons and asks for the missing amount', () => {
+  const draft = buildDraft({
+    intent: 'add',
+    type: 'credit',
+    customer: { id: 'c_ramesh', name: 'Ramesh', isNew: false },
+    amount: null,
+    confidence: 0.4,
+    asks: [{ code: 'amount_ambiguous' }],
+    debug: { local: { amounts: [{ value: 200 }, { value: 300 }, { value: 200 }] } }
+  }, 'Ramesh ka do sau ya teen sau udhaar');
+
+  assert.deepEqual(draft.amountOptions, [200, 300]);
+  assert.deepEqual(draft.needs, ['amount']);
+  assert.deepEqual(amountChoices(draft), [200, 300, 50, 100, 500]);
+  assert.equal(uniqueAmounts([100, 100, -5, 0, 200], 3).length, 2);
+});
+
+test('buildDraft: new customer, missing customer and unsupported intents are explicit', () => {
+  const newCustomer = buildDraft({
+    intent: 'add', type: 'credit', customer: { id: null, name: 'Rakesh', isNew: true }, amount: 340
+  }, 'Rakesh ka 340 udhaar');
+  assert.equal(newCustomer.isNewCustomer, true);
+  assert.equal(newCustomer.customer.name, 'Rakesh');
+  assert.deepEqual(newCustomer.needs, []);
+
+  const noCustomer = buildDraft({ intent: 'add', type: 'payment', customer: null, amount: 200 });
+  assert.deepEqual(noCustomer.needs, ['customer']);
+
+  const undo = buildDraft({ intent: 'undo', type: null, customer: null, amount: null });
+  assert.equal(undo.unsupported, true);
+
+  const balance = buildDraft({ intent: 'balance', type: null, customer: { id: 'c_ramesh', name: 'Ramesh' }, amount: null });
+  assert.equal(balance.unsupported, false);
+});
+
+test('customer matching: exact alias wins, suggestions are ranked, unknown names are new', () => {
+  const exact = findCustomerByName('ramesh', DEMO_CUSTOMERS);
+  assert.equal(exact.id, 'c_ramesh');
+  assert.equal(findCustomerByName('Nobody Here', DEMO_CUSTOMERS), null);
+
+  const suggestions = suggestCustomers('ram', DEMO_CUSTOMERS);
+  assert.ok(suggestions.some((c) => c.name === 'Ramesh'));
+});
+
+/* ------------------------------------------------------------------ i18n + formatting */
+
+test('i18n: every English key has Kannada and Hindi copy, and interpolation works', () => {
+  assert.deepEqual(missingKeys(), { hi: [], kn: [] });
+  assert.equal(t('en', 'common.daysAgo', { days: 3 }), '3 days ago');
+  assert.equal(t('hi', 'common.daysAgo', { days: 3 }), '3 दिन पहले');
+  assert.equal(t('kn', 'common.daysAgo', { days: 3 }), '3 ದಿನಗಳ ಹಿಂದೆ');
+  assert.equal(t('en', 'no.such.key'), 'no.such.key');
+  assert.equal(speechLang('kn'), 'kn-IN');
+  assert.deepEqual(LANGUAGES.map((l) => l.code), ['kn', 'hi', 'en']);
+  for (const lang of ['en', 'hi', 'kn']) {
+    for (const key of ['home.collect', 'confirm.confirmRecord', 'voice.listening']) {
+      assert.ok(DICTS[lang][key].length > 0);
+    }
+  }
+});
+
+test('format: rupees use Indian grouping; relative days are calendar-aware', () => {
+  assert.equal(rupees(1240), '₹1,240');
+  assert.equal(rupees(124000), '₹1,24,000');
+  assert.equal(rupees(0), '₹0');
+
+  const now = new Date(2026, 11, 12, 10, 0, 0).getTime();
+  const today = new Date(2026, 11, 12, 8, 0, 0).getTime();
+  const yesterday = new Date(2026, 11, 11, 22, 0, 0).getTime();
+  const fourDays = new Date(2026, 11, 8, 9, 0, 0).getTime();
+  assert.equal(relativeDay(today, now).kind, 'today');
+  assert.equal(relativeDay(yesterday, now).kind, 'yesterday');
+  assert.deepEqual(relativeDay(fourDays, now), { kind: 'days', days: 4 });
+  assert.equal(initials('Ramesh Kumar'), 'RK');
+  assert.equal(initials('ರಮೇಶ'), 'ರ');
+});
+
+test('mergeCustomerRows: a profile with no events still appears, sorted by balance', () => {
+  const rows = mergeCustomerRows(
+    [{ id: 'c_a', name: 'Anil', aliases: [] }, { id: 'c_b', name: 'Bhavya', aliases: [] }],
+    [{ customerId: 'c_b', balance: 250, lastAt: T0, entries: 2, ageDays: 40, buckets: { d31_60: 250 }, advance: 0 }],
+    T0
+  );
+  assert.equal(rows[0].name, 'Bhavya');
+  assert.equal(rows[0].balance, 250);
+  assert.equal(rows[0].lastSeenDays, 0);
+  assert.equal(rows[1].name, 'Anil');
+  assert.equal(rows[1].balance, 0);
+  assert.equal(rows[1].lastSeenDays, null);
+  assert.equal(totalOverdue({ d31_60: 100, d60p: 50 }), 150);
+});
+
+/* ------------------------------------------------------------------ settings */
+
+test('settings: PINs are hashed, verified and persisted without the raw digits', () => {
+  const storage = fakeStorage();
+  const pin = '4821';
+  const settings = { ...DEFAULT_SETTINGS, onboarded: true, shopName: 'Test', pinHash: hashPin(pin) };
+  saveSettings(settings, storage);
+  const loaded = loadSettings(storage);
+  assert.equal(loaded.shopName, 'Test');
+  assert.equal(loaded.pinHash, hashPin(pin));
+  assert.ok(!storage.getItem('ks-settings-v1').includes(pin));
+  assert.equal(verifyPin('4821', loaded), true);
+  assert.equal(verifyPin('1111', loaded), false);
+  assert.equal(hashPin('4821'), hashPin('4821'));
+  assert.notEqual(hashPin('4821'), hashPin('4822'));
+});
