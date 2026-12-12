@@ -405,7 +405,12 @@ export function createLedger({
 
     toCSV() {
       const names = customerById();
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const esc = (v) => {
+        let text = String(v ?? '');
+        // Spreadsheets treat a leading =, +, - or @ as a formula. Prefix it as text.
+        if (/^[=+\-@]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
       const head = ['Seq', 'Date', 'Type', 'Customer', 'Amount', 'Note/Reason', 'Hash', 'Prev'];
       const rows = log.map((e) => [
         e.seq,

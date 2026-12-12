@@ -64,7 +64,7 @@ function draftFromPayload(payload, customers) {
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -986,6 +986,12 @@ export default function App() {
   return (
     <div className="app">
       {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
+      {storageWarning ? (
+        <div className="storage-banner" role="alert">
+          <span>{t(lang, storageWarning)}</span>
+          <button type="button" className="text-btn" onClick={() => navigate('/settings')}>{t(lang, 'storage.action')}</button>
+        </div>
+      ) : null}
       <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
