@@ -227,8 +227,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
   const buckets = [
     ['customers.age0', row?.buckets?.d0_7 || 0],
     ['customers.age8', row?.buckets?.d8_30 || 0],
-    ['customers.age31', row?.buckets?.d31_60 || 0],
-    ['customers.age60', row?.buckets?.d60p || 0]
+    ['customers.age30', (row?.buckets?.d31_60 || 0) + (row?.buckets?.d60p || 0)]
   ];
   const maxBucket = Math.max(1, ...buckets.map(([, value]) => value));
 
@@ -285,7 +284,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
             <div key={key} className="ageing-bar">
               <span className="small muted">{t(lang, key)}</span>
               <span className="ageing-bar__track">
-                <span className={`ageing-bar__fill${key === 'customers.age31' || key === 'customers.age60' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
+                <span className={`ageing-bar__fill${key === 'customers.age30' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
               </span>
               <span className="small tabular">{rupees(value)}</span>
             </div>
