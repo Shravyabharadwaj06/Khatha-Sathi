@@ -51,6 +51,17 @@ Human-only work is tracked as `needs-human` issues on the board. Code/artifact w
 ⚠ The dark theme in `src/theme.css` is superseded by these tokens. Migration happens per screen in
 Phase 3; the prototype is the reference, not `src/`.
 
+## Phase 3–6 status — engine to app
+
+| Phase | Artifact | Status |
+|---|---|---|
+| 3 — Tamper-evident ledger engine | [10-ledger-engine.md](10-ledger-engine.md), `src/ledger/` | done |
+| 4 — Deterministic numbers + NLU | [11-nlu.md](11-nlu.md), `src/nlu/` | done |
+| 6 — App shell, onboarding, voice entry, PWA | [12-app-shell.md](12-app-shell.md), `src/app/` | done, browser-verified |
+
+`npm test` covers all three layers (104 tests); `npm run build` emits the app shell plus the
+developer ledger inspector.
+
 ## What this prototype is, honestly
 
 - React + Vite, all client-side, ledger in `localStorage`. No server, no accounts, no sync.
