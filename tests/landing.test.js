@@ -30,6 +30,15 @@ test('landing: supplied front-end replaced in — Setup flow + functional Chotu 
   assert.match(read('src/landing/Landing.jsx'), /<ChotuLandingOrb \/>/);
 });
 
+test('app theme: tokens carry the Chotu palette and display font', () => {
+  const tokens = read('design/tokens.css');
+  assert.match(tokens, /--green-700:\s+#7952D5/i);
+  assert.match(tokens, /--surface-ink:\s+#30213D/i);
+  assert.match(tokens, /--font-display:.*Space Grotesk/);
+  assert.match(read('index.html'), /Space\+Grotesk/);
+  assert.match(read('src/app/styles.css'), /Chotu design theme/);
+});
+
 test('landing: every built screen is featured with a deep link into the app', () => {
   const jsx = read('src/landing/Landing.jsx');
   for (const route of ['/ask', '/customers', '/audit', '/reports', '/bahi', '/khata', '/disputes', '/settings']) {
