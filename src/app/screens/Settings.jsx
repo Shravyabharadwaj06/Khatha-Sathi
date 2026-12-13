@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, FileSpreadsheet, KeyRound, Mic, UserCog, MessageSquareText, Bot, RefreshCw, Gauge, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, FileSpreadsheet, KeyRound, Mic, UserCog, MessageSquareText, Bot, RefreshCw, Gauge, GraduationCap, PhoneCall, Bell } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
@@ -22,7 +22,7 @@ function download(filename, content, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function Settings({ lang }) {
+export default function Settings({ lang, onTestReminderCall }) {
   const { settings, updateSettings, setLanguage, exportJSON, toCSV, notify, demo, ledger, setPinCode, getMessages, creditConfig, updateCreditConfig, customers, updateCustomer } = useApp();
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -148,6 +148,23 @@ export default function Settings({ lang }) {
   const setReceiptChannel = (channel) => {
     feedback.tap();
     updateSettings({ receiptChannel: channel });
+  };
+
+  const toggleNotifications = async () => {
+    feedback.tap();
+    if (!settings.reminderNotifications) {
+      if (!('Notification' in window)) {
+        notify(t(lang, 'settings.notificationsBlocked'), 'error');
+        return;
+      }
+      const permission = await Notification.requestPermission().catch(() => 'denied');
+      if (permission !== 'granted') {
+        notify(t(lang, 'settings.notificationsBlocked'), 'error');
+        return;
+      }
+    }
+    updateSettings({ reminderNotifications: !settings.reminderNotifications });
+    notify(t(lang, 'common.done'), 'ok');
   };
 
   const saveStaffMode = () => {
@@ -442,6 +459,45 @@ export default function Settings({ lang }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="settings-card">
+        <h2><PhoneCall size={18} /> {t(lang, 'settings.reminderTitle')}</h2>
+        <p className="small muted">{t(lang, 'settings.reminderCallsHint')}</p>
+        <div className="setting-row">
+          <div className="setting-row__text">
+            <strong>{t(lang, 'settings.reminderCalls')}</strong>
+          </div>
+          <button
+            type="button"
+            className={`btn btn--sm ${settings.reminderCallsEnabled ? 'btn--primary' : 'btn--secondary'}`}
+            role="switch"
+            aria-checked={Boolean(settings.reminderCallsEnabled)}
+            onClick={() => { feedback.tap(); updateSettings({ reminderCallsEnabled: !settings.reminderCallsEnabled }); }}
+          >
+            {settings.reminderCallsEnabled ? t(lang, 'receipts.on') : t(lang, 'receipts.off')}
+          </button>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row__text">
+            <strong><Bell size={14} /> {t(lang, 'settings.notifications')}</strong>
+            <span className="small muted">{t(lang, 'settings.notificationsHint')}</span>
+          </div>
+          <button
+            type="button"
+            className={`btn btn--sm ${settings.reminderNotifications ? 'btn--primary' : 'btn--secondary'}`}
+            role="switch"
+            aria-checked={Boolean(settings.reminderNotifications)}
+            onClick={toggleNotifications}
+          >
+            {settings.reminderNotifications ? t(lang, 'receipts.on') : t(lang, 'receipts.off')}
+          </button>
+        </div>
+        {onTestReminderCall ? (
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => { feedback.mic(); onTestReminderCall(); }}>
+            <PhoneCall size={16} /> {t(lang, 'settings.testCall')}
+          </button>
+        ) : null}
       </section>
 
       <section className="settings-card">
