@@ -27,6 +27,10 @@ import Chotu from './screens/Chotu.jsx';
 import ChotuWake from './components/ChotuWake.jsx';
 import ChotuOrb from './components/ChotuOrb.jsx';
 import ReminderCall from './components/ReminderCall.jsx';
+import AppRail from './components/AppRail.jsx';
+import ChotuDock from './components/ChotuDock.jsx';
+import MoreSheet from './components/MoreSheet.jsx';
+import { TaxPreview, StockPreview, SignInPreview } from './screens/Previews.jsx';
 import {
   dueReminders, manualReminder, reminderKey, isSnoozed, saveSnooze, snoozeUntil, showReminderNotification
 } from './lib/reminders.js';
@@ -80,6 +84,27 @@ export default function App() {
   // on open and every minute; snoozed/dismissed reminders stay quiet.
   const [activeCall, setActiveCall] = useState(null);
   const notifiedRef = useRef(new Set());
+
+  // Desktop Chotu dock state + mobile More sheet.
+  const [dockCommands, setDockCommands] = useState([]);
+  const [lastUnderstood, setLastUnderstood] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Optional shopkeeper-owned LLM relay: prompt in, strict-JSON text out.
+  // Any failure falls back to the deterministic parser inside parseEntry.
+  const relayLlm = useCallback(async (prompt) => {
+    const url = String(settings.llmRelayUrl || '').trim().replace(/\/+$/, '');
+    if (!url) throw new Error('no relay configured');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (!response.ok) throw new Error(`relay ${response.status}`);
+    const data = await response.json().catch(() => null);
+    if (typeof data === 'string') return data;
+    return data?.text ?? data?.content ?? data?.choices?.[0]?.message?.content ?? JSON.stringify(data);
+  }, [settings.llmRelayUrl]);
 
   const handleCustomerRemind = useCallback((customer) => {
     const reminder = manualReminder(customer);
@@ -756,9 +781,20 @@ export default function App() {
     try {
       const parsed = await parseEntry(value, {
         customers: customers.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
-        now: Date.now()
+        now: Date.now(),
+        llm: settings.llmRelayUrl ? relayLlm : undefined
       });
       if (session !== sessionRef.current) return;
+
+      // Chotu dock (desktop): remember what was heard and what it understood.
+      setDockCommands((prev) => [{ text: value, at: Date.now() }, ...prev].slice(0, 5));
+      {
+        const who = parsed.customer?.name || parsed.customer?.candidates?.[0]?.name || '';
+        const typeLabel = parsed.type === 'payment' ? t(language, 'home.entryPayment')
+          : parsed.type === 'writeoff' ? t(language, 'home.entryWriteoff')
+            : parsed.type ? t(language, 'home.entryCredit') : parsed.intent || '';
+        setLastUnderstood([who, parsed.amount ? rupees(parsed.amount) : '', typeLabel].filter(Boolean).join(' · '));
+      }
 
       // Bulk voice: a comma/aur-separated set of name+amount segments -> review list.
       if (parsed.bulk && Array.isArray(parsed.entries) && parsed.entries.length) {
@@ -1110,7 +1146,9 @@ export default function App() {
           <button type="button" className="text-btn" onClick={() => navigate('/settings')}>{t(lang, 'storage.action')}</button>
         </div>
       ) : null}
-      <main className="app__main">
+      <div className="layout">
+        <AppRail active={route.name} lang={lang} />
+        <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
         ) : null}
@@ -1132,11 +1170,30 @@ export default function App() {
         {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
         {route.name === 'settings' ? <SettingsScreen lang={lang} onTestReminderCall={handleTestReminderCall} /> : null}
         {route.name === 'chotu' ? <Chotu lang={lang} /> : null}
-      </main>
+        {route.name === 'preview' && route.param === 'tax' ? <TaxPreview lang={lang} /> : null}
+        {route.name === 'preview' && route.param === 'stock' ? <StockPreview lang={lang} /> : null}
+        {route.name === 'preview' && route.param === 'signin' ? <SignInPreview lang={lang} /> : null}
+        </main>
+        <ChotuDock
+          lang={lang}
+          micState={flow.mode === 'voice' ? (flow.state || 'listening') : flow.mode === 'confirm' ? 'confirm' : flow.mode === 'review' ? 'review' : 'idle'}
+          transcript={flow.transcript || (dockCommands[0]?.text ?? '')}
+          understood={lastUnderstood}
+          commands={dockCommands}
+          onMic={() => startVoice()}
+        />
+      </div>
 
       <ChotuWake />
       <ChotuOrb onUseAppVoice={() => startVoice()} />
-      <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
+      <BottomNav
+        active={route.name}
+        lang={lang}
+        onMic={() => startVoice()}
+        onMore={() => setMoreOpen(true)}
+        moreActive={moreOpen}
+      />
+      {moreOpen ? <MoreSheet lang={lang} active={route.name} onClose={() => setMoreOpen(false)} /> : null}
 
       {flow.mode === 'review' ? (
         <div className="bulk-review" role="dialog" aria-modal="true" aria-label={t(lang, 'review.bulkTitle')}>

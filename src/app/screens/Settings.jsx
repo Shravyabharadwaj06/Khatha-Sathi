@@ -404,6 +404,16 @@ export default function Settings({ lang, onTestReminderCall }) {
               </button>
               <button type="button" className="btn btn--primary btn--sm" onClick={() => navigate('/chotu')}>{t(lang, 'chotu.open')}</button>
             </div>
+            <label className="field-label" htmlFor="llm-relay">{t(lang, 'settings.llmRelay')}</label>
+            <input
+              id="llm-relay"
+              className="plain-input"
+              value={settings.llmRelayUrl || ''}
+              onChange={(event) => updateSettings({ llmRelayUrl: event.target.value })}
+              placeholder="https://your-relay.example/chat"
+              autoComplete="off"
+            />
+            <p className="small muted">{t(lang, 'settings.llmRelayHint')}</p>
             {chotuStatus?.state === 'ok' ? <p className="small chotu-settings__ok">{t(lang, 'chotu.connected')}</p> : null}
             {chotuStatus?.state === 'offline' ? <p className="small chotu-settings__error">{t(lang, 'chotu.offline')} · {chotuStatus.error}</p> : null}
             <div className="setting-row">
