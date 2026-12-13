@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen, ShieldAlert
+  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen, ShieldAlert, FileText
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -296,6 +296,13 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
           }}
         >
           <ShieldAlert size={19} /> {t(lang, 'disputes.title')}
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => { feedback.tap(); navigate(`/statement/${encodeURIComponent(customer.id)}`); }}
+        >
+          <FileText size={19} /> {t(lang, 'statement.title')}
         </button>
       </div>
 
