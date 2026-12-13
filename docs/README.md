@@ -15,6 +15,8 @@ answers *what we are building, for whom, and how we will judge it*.
 | [08-design-system.md](08-design-system.md) | Tokens, type, components, screen×state matrix, voice persona, large-text mode. |
 | [09-usability-test.md](09-usability-test.md) | 3-tester protocol, tasks, screen-naming gate, fix rules. |
 | [board.md](board.md) | The 15 phases as issues, with Phase 1's checklist. |
+| [15-everyday-power.md](15-everyday-power.md) | Everyday power features. |
+| [16-offline-data-safety.md](16-offline-data-safety.md) | PWA, backups, storage failure handling and PIN-on-launch. |
 
 ## Phase 1 status
 
@@ -62,15 +64,17 @@ Phase 3; the prototype is the reference, not `src/`.
 | 7 — Customers, corrections, audit trail | [11-nlu.md](../README.md), `src/app/screens/Customers.jsx` | done |
 | 8 — Security, offline, accessibility foundations | [14-trust-layer.md](14-trust-layer.md), `src/app/lib/crypto.js` | done (encrypted ledger at rest; Vercel deploy gated on Vercel authorization) |
 | 9 — Trust layer: receipts, disputes, staff mode, speaker enrollment | [14-trust-layer.md](14-trust-layer.md), `src/app/screens/DisputesInbox.jsx` | done (receipts queued locally; real WhatsApp/SMS send needs a backend relay) |
+| 10 — Everyday power: statements, bahi import, supplier khata, bulk review | [15-everyday-power.md](15-everyday-power.md), `src/app/screens/Statement.jsx` | done |
+| 11 — Offline-first & data safety | [16-offline-data-safety.md](16-offline-data-safety.md), `src/app/lib/backup.js`, `src/app/lib/storage.js` | implemented; manual airplane-mode sign-off remains |
 
-`npm test` covers all layers (129 tests); `npm run build` emits the app shell plus the
+`npm test` covers all layers (161 tests); `npm run build` emits the app shell plus the
 developer ledger inspector.
 
 ## What this prototype is, honestly
 
-- React + Vite, all client-side, ledger in `localStorage`. No server, no accounts, no sync.
+- React + Vite, all client-side, ledger in IndexedDB (with an encrypted local snapshot when PIN is enabled). No server, no accounts, no sync.
 - STT/TTS are the browser's Web Speech API. Gnani is **not** connected; `VITE_GNANI_API_KEY`
   only flips a status string in `src/lib/speech.js`.
-- Parsing is rule-based (`src/lib/nluParser.js`, `src/lib/numberParser.js`), not an LLM call.
+- Parsing is deterministic (`src/nlu/parse.js`) with an optional strict LLM cross-check, not open-ended generation.
 - So Phase 1's spec describes the *target* product; gaps against today's code are marked
   **GAP** so we don't claim behaviour we haven't built.

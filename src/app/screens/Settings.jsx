@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, KeyRound, Mic, UserCog, MessageSquareText } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, FileSpreadsheet, KeyRound, Mic, UserCog, MessageSquareText } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
@@ -9,6 +9,8 @@ import { saveLedgerSnapshot, clearLedgerStorage } from '../lib/secureStore.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import Button from '../components/Button.jsx';
 import { navigate } from '../lib/router.js';
+import { createBackup, unwrapBackup } from '../lib/backup.js';
+import { createLedger } from '../../ledger/api.js';
 
 function download(filename, content, type) {
   const blob = new Blob([content], { type });
@@ -19,7 +21,7 @@ function download(filename, content, type) {
 }
 
 export default function Settings({ lang }) {
-  const { settings, updateSettings, setLanguage, exportJSON, notify, demo, ledger, setPinCode, getMessages } = useApp();
+  const { settings, updateSettings, setLanguage, exportJSON, toCSV, notify, demo, ledger, setPinCode, getMessages } = useApp();
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
   const [hotWord, setHotWord] = useState('');
@@ -55,20 +57,33 @@ export default function Settings({ lang }) {
     updateSettings({ hotWords: (settings.hotWords || []).filter((w) => w !== word) });
   };
 
+  const markBackupDone = () => {
+    updateSettings({ lastBackupAt: Date.now(), backupReminderDismissedAt: 0 });
+    feedback.success();
+  };
+
   const exportPlain = () => {
     feedback.tap();
-    download('khatha-sathi-backup.json', JSON.stringify(exportJSON(), null, 2), 'application/json');
-    notify(t(lang, 'common.done'), 'ok');
+    const backup = createBackup(exportJSON());
+    download('khatha-sathi-backup.json', JSON.stringify(backup, null, 2), 'application/json');
+    markBackupDone();
+    notify(t(lang, 'settings.exported'), 'ok');
+  };
+
+  const exportCSV = () => {
+    feedback.tap();
+    download('khatha-sathi-entries.csv', toCSV(), 'text/csv;charset=utf-8');
+    notify(t(lang, 'settings.exportedCsv'), 'ok');
   };
 
   const exportEncrypted = async () => {
     const pass = passphrase || pin || '';
     if (pass.length < 4) { notify(t(lang, 'settings.passphraseNeeded'), 'error'); return; }
     try {
-      const payload = await encryptJson(exportJSON(), pass);
+      const payload = await encryptJson(createBackup(exportJSON()), pass);
       download('khatha-sathi-backup.enc.json', JSON.stringify(payload, null, 2), 'application/json');
+      markBackupDone();
       notify(t(lang, 'settings.exportedEncrypted'), 'ok');
-      feedback.success();
     } catch {
       notify(t(lang, 'voice.error'), 'error');
       feedback.error();
@@ -84,9 +99,17 @@ export default function Settings({ lang }) {
         const pass = passphrase || window.prompt(t(lang, 'settings.enterPassphrase')) || '';
         data = await decryptJson(payload, pass);
       }
-      if (!data || !Array.isArray(data.events)) throw new Error('BAD_BACKUP');
+      const snapshot = unwrapBackup(data);
+      // Rebuild and verify before touching the current ledger.
+      createLedger({
+        shop: snapshot.shop,
+        customers: snapshot.customers,
+        suppliers: snapshot.suppliers || [],
+        events: snapshot.events,
+        supplierEvents: snapshot.supplierEvents || []
+      });
       await clearLedgerStorage();
-      await saveLedgerSnapshot(data, { pin: null });
+      await saveLedgerSnapshot(snapshot, { pin: null });
       notify(t(lang, 'settings.restored'), 'ok');
       feedback.success();
       window.setTimeout(() => window.location.reload(), 400);
@@ -175,6 +198,7 @@ export default function Settings({ lang }) {
           <label className="field-label" htmlFor="set-pin2">{t(lang, 'settings.confirmPin')}</label>
           <input id="set-pin2" className="plain-input" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" maxLength={4} placeholder="1234" />
           <Button type="button" variant="primary" icon={KeyRound} onClick={savePin}>{t(lang, 'settings.savePin')}</Button>
+          <p className="small muted">{t(lang, 'settings.pinLaunchHint')}</p>
           <p className="small muted">{t(lang, 'settings.pinSensitiveNote')}</p>
         </div>
       </section>
@@ -196,10 +220,12 @@ export default function Settings({ lang }) {
       <section className="settings-card">
         <h2><Shield size={18} /> {t(lang, 'settings.backupTitle')}</h2>
         <p className="small muted">{t(lang, 'settings.backupHint')}</p>
+        <p className="small muted">{settings.lastBackupAt ? t(lang, 'settings.lastBackup', { date: new Date(settings.lastBackupAt).toLocaleString() }) : t(lang, 'settings.noBackup')}</p>
         <label className="field-label" htmlFor="backup-pass">{t(lang, 'settings.passphrase')}</label>
         <input id="backup-pass" className="plain-input" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder={t(lang, 'settings.passphrasePlaceholder')} />
         <div className="report-actions">
           <button type="button" className="report-action" onClick={exportPlain}><FileJson size={21} /><span>{t(lang, 'settings.exportPlain')}</span></button>
+          <button type="button" className="report-action" onClick={exportCSV}><FileSpreadsheet size={21} /><span>{t(lang, 'settings.exportCsv')}</span></button>
           <button type="button" className="report-action" onClick={exportEncrypted}><Download size={21} /><span>{t(lang, 'settings.exportEncrypted')}</span></button>
           <button type="button" className="report-action" onClick={() => fileRef.current?.click()}><Upload size={21} /><span>{t(lang, 'settings.restore')}</span></button>
         </div>
