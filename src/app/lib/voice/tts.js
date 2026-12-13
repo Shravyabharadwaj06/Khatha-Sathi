@@ -51,10 +51,19 @@ function playDecoded(arrayBuffer) {
   })).catch(() => null);
 }
 
+/** The shared context if running; browsers (Safari especially) suspend it
+ *  when the tab loses focus, so try one resume before giving up on it. */
+async function runningContext() {
+  if (!audioCtx) return null;
+  if (audioCtx.state === 'running') return audioCtx;
+  try { await audioCtx.resume(); } catch { /* needs a fresh gesture; caller falls back */ }
+  return audioCtx.state === 'running' ? audioCtx : null;
+}
+
 /** Play a TTS blob through the unlocked context when possible; media element otherwise. */
 export async function playAudioBlob(blob) {
   if (!blob) return { ok: false, ended: false };
-  if (audioCtx?.state === 'running') {
+  if (await runningContext()) {
     try {
       const played = await playDecoded(await blob.arrayBuffer());
       if (played) return played;
@@ -119,12 +128,14 @@ function browserSynthesis() {
 }
 
 function playAudio(url) {
-  if (audioCtx?.state === 'running' && typeof fetch !== 'undefined') {
-    return fetch(url)
-      .then((r) => r.arrayBuffer())
-      .then((buf) => playDecoded(buf))
-      .then((played) => played || playAudioElement(url))
-      .catch(() => playAudioElement(url));
+  if (audioCtx && typeof fetch !== 'undefined') {
+    return runningContext().then((ctx) => (ctx
+      ? fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => playDecoded(buf))
+        .then((played) => played || playAudioElement(url))
+        .catch(() => playAudioElement(url))
+      : playAudioElement(url)));
   }
   return playAudioElement(url);
 }

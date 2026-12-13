@@ -218,6 +218,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       push('assistant', t(lang, 'chotu.verifyFirst'));
       return;
     }
+    unlockAudio(); // typed sends never tapped the mic: unlock here (gesture) so the spoken reply can play
     setDraft('');
     setBusy(true);
     push('user', message);
@@ -364,7 +365,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       ) : null}
 
       {open ? (
-        <section className="chotu-panel" role="dialog" aria-modal="false" aria-label={t(lang, 'chotu.title')}>
+        <section className="chotu-panel" role="dialog" aria-modal="false" aria-label={t(lang, 'chotu.title')} onPointerDown={() => unlockAudio()}>
           <header className="chotu-panel__head">
             <span className="chotu-panel__avatar" aria-hidden="true"><Sparkles size={18} /></span>
             <div className="chotu-panel__titles">

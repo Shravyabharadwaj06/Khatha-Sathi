@@ -414,6 +414,7 @@ export default function ChotuTakeover({ onUseAppVoice }) {
       aria-modal="true"
       aria-label={t(lang, 'chotu.title')}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      onPointerDown={() => unlockAudio()}
     >
       {showEdges ? <div className="chotu-takeover__edges" aria-hidden="true" /> : null}
       <button type="button" className="icon-btn chotu-takeover__close" onClick={close} aria-label={t(lang, 'common.close')}>

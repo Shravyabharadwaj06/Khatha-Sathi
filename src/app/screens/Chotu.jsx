@@ -195,6 +195,7 @@ export default function Chotu({ lang }) {
   useEffect(() => {
     if (enabled && health.state === 'ok' && !greetedRef.current) {
       greetedRef.current = true;
+      unlockAudio();
       speakReply(t(lang, 'chotu.greeting')).catch(() => {});
     }
   }, [enabled, health.state, lang, speakReply]);
@@ -274,6 +275,7 @@ export default function Chotu({ lang }) {
       push('assistant', t(lang, 'chotu.enableHint'));
       return;
     }
+    unlockAudio(); // typed sends never tapped the mic: unlock here (gesture) so the spoken reply can play
     setDraft('');
     setBusy(true);
     push('user', message);
@@ -492,7 +494,7 @@ export default function Chotu({ lang }) {
   const woke = settings.chotuWakeEnabled;
 
   return (
-    <div className="screen chotu-screen">
+    <div className="screen chotu-screen" onPointerDown={() => unlockAudio()}>
       <header className="screen__top">
         <button type="button" className="icon-btn" onClick={() => navigate('/')} aria-label={t(lang, 'common.back')}>
           <ArrowLeft size={22} />
