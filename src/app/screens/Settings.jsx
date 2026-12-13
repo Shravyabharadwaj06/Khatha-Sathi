@@ -5,7 +5,7 @@ import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
 import { hashPin, isPinSet } from '../lib/settings.js';
 import { encryptJson, decryptJson } from '../lib/crypto.js';
-import { saveLedgerSnapshot, clearLedgerStorage } from '../lib/secureStore.js';
+import { saveLedgerSnapshot } from '../lib/secureStore.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import Button from '../components/Button.jsx';
 import { navigate } from '../lib/router.js';
@@ -108,7 +108,8 @@ export default function Settings({ lang }) {
         events: snapshot.events,
         supplierEvents: snapshot.supplierEvents || []
       });
-      await clearLedgerStorage();
+      // Save over the current snapshot only after the restored ledger verifies;
+      // never create a window where a failed write has already erased the old data.
       await saveLedgerSnapshot(snapshot, { pin: null });
       notify(t(lang, 'settings.restored'), 'ok');
       feedback.success();
