@@ -11,6 +11,7 @@ import { navigate } from '../lib/router.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import { hashPin } from '../lib/settings.js';
 import { pilotMetrics } from '../lib/pilot.js';
+import { ReliabilityCard } from '../components/CreditPanels.jsx';
 import { ForecastCard } from '../components/CreditPanels.jsx';
 
 function download(filename, content, type) {
@@ -35,6 +36,29 @@ export default function Reports({ lang }) {
 
   const chain = useMemo(() => verify(), [verify, events]);
   const pilot = useMemo(() => pilotMetrics({ customers, events }), [customers, events]);
+
+  // Last-7-days entry chart (money events per calendar day, ledger facts only).
+  const last7 = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat(lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short' });
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const dayStart = new Date(start);
+      dayStart.setDate(start.getDate() - i);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayStart.getDate() + 1);
+      const count = events.filter((e) =>
+        ['credit', 'payment', 'writeoff'].includes(e.type) && e.at >= dayStart.getTime() && e.at < dayEnd.getTime()).length;
+      days.push({ label: fmt.format(dayStart), count });
+    }
+    return days;
+  }, [events, lang]);
+  const last7Max = Math.max(1, ...last7.map((d) => d.count));
+  const passportCustomers = useMemo(
+    () => [...customers].filter((c) => (c.balance || 0) > 0).sort((a, b) => b.balance - a.balance).slice(0, 3),
+    [customers]
+  );
   const overdue = totalOverdue(ageing);
   const buckets = [
     ['customers.age0', ageing.d0_7 || 0],
@@ -140,6 +164,27 @@ export default function Reports({ lang }) {
       </section>
 
       <ForecastCard lang={lang} />
+
+      <section className="settings-card chart-card">
+        <h2>{t(lang, 'reports.chart7d')}</h2>
+        <div className="chart7" role="img" aria-label={t(lang, 'reports.chart7d')}>
+          {last7.map((day) => (
+            <div key={day.label} className="chart7__col">
+              <span className="chart7__value num">{day.count || ''}</span>
+              <div className="chart7__bar" style={{ height: `${Math.max(4, Math.round((day.count / last7Max) * 84))}px` }} />
+              <span className="chart7__label">{day.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-card passport-card">
+        <h2>{t(lang, 'reports.passportTitle')}</h2>
+        <p className="small muted">{t(lang, 'reports.passportHint')}</p>
+        {passportCustomers.map((customer) => (
+          <ReliabilityCard key={customer.id} customerId={customer.id} lang={lang} />
+        ))}
+      </section>
 
       <section className="settings-card pilot-card">
         <h2>{t(lang, 'pilot.title')}</h2>

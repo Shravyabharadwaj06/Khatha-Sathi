@@ -38,7 +38,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   chotuVoiceLock: false,            // verify the owner’s voice before commands
   // Reminder calls & notifications (voice-call style due reminders)
   reminderCallsEnabled: true,       // speak a due-reminder call in the app
-  reminderNotifications: false      // browser notifications need a permission tap in Settings
+  reminderNotifications: false,     // browser notifications need a permission tap in Settings
+  llmRelayUrl: ''                   // optional own LLM relay; empty = deterministic parser only
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';

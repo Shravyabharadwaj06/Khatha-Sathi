@@ -12,7 +12,7 @@ import { navigate } from '../lib/router.js';
 const EXAMPLES = ['ask.example1', 'ask.example2', 'ask.example3'];
 
 export default function Ask({ lang }) {
-  const { customers, events, isDisputed } = useApp();
+  const { customers, events, isDisputed, demo } = useApp();
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
   const [asked, setAsked] = useState(false);
@@ -187,6 +187,11 @@ export default function Ask({ lang }) {
               <Search size={16} /> {t(lang, key)}
             </button>
           ))}
+          {demo ? (
+            <button type="button" className="example-chip" onClick={() => run(t(lang, 'ask.exampleMishear'))}>
+              <Search size={16} /> {t(lang, 'ask.exampleMishear')} · demo mishear
+            </button>
+          ) : null}
         </div>
       </section>
     </div>
