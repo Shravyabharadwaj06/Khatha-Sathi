@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { useRoute, navigate } from '../lib/router.js';
+import { useRoute } from '../lib/router.js';
 import { t } from '../lib/i18n.js';
 import { createWakePhraseListener, createLocalWakeWordListener } from '../lib/wake.js';
 import { chotuWakeDetect } from '../lib/chotu.js';
@@ -27,7 +27,9 @@ export default function ChotuWake() {
     const onWake = () => {
       try { window.sessionStorage.setItem('ks-chotu-wake', '1'); } catch { /* private mode */ }
       notify(t(settings.language, 'chotu.wakeHeard'), 'ok');
-      navigate('/chotu');
+      // Wake in place: the floating Chotu orb listens for this and opens its
+      // panel on the current page — no navigation to a separate Chotu page.
+      window.dispatchEvent(new CustomEvent('khatha:chotu-wake'));
     };
     const onError = (error) => {
       if (warnedRef.current) return;
