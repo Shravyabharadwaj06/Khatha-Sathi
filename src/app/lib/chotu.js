@@ -1,11 +1,23 @@
 // Local Chotu companion client. The browser never receives API keys; only this loopback
 // service sees them. All ledger data sent here stays on the same machine.
 
-export const DEFAULT_CHOTU_ENDPOINT = 'http://127.0.0.1:8790';
+// localhost, not 127.0.0.1: Chrome treats fetches from the secure
+// http://localhost app page to the 127.0.0.1 loopback IP as
+// public->private requests and blocks them (Private Network Access
+// preflight) unless the service answers PNA headers. Same-host
+// localhost->localhost needs no PNA preflight (proven by the relay).
+export const DEFAULT_CHOTU_ENDPOINT = 'http://localhost:8790';
 const REQUEST_TIMEOUT_MS = 35_000;
 
 export function chotuEndpoint(settings) {
-  return String(settings?.chotuEndpoint || DEFAULT_CHOTU_ENDPOINT).trim().replace(/\/+$/, '');
+  const raw = String(settings?.chotuEndpoint || DEFAULT_CHOTU_ENDPOINT).trim().replace(/\/+$/, '');
+  try {
+    const url = new URL(raw);
+    if (url.hostname === '127.0.0.1') url.hostname = 'localhost';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return raw;
+  }
 }
 
 export function chotuLanguage(language) {
