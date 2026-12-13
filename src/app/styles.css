@@ -2170,3 +2170,18 @@
 .alias-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
 .merge-box { margin-top:18px; padding-top:16px; border-top:1px solid var(--line,#e6dccf); display:flex; flex-direction:column; gap:10px; }
 .merge-box h3 { margin:0; font-size:16px; }
+
+/* Phase 8: offline, settings, large-text, a11y */
+.offline-banner { position:sticky; top:0; z-index:50; background:#7a3f00; color:#fff; padding:10px 14px; text-align:center; font-size:14px; font-weight:600; }
+:root[data-large] { font-size: 140%; }
+:root[data-large] .btn,
+:root[data-large] .nav-item,
+:root[data-large] .report-action,
+:root[data-large] .chip,
+:root[data-large] .icon-btn { min-height:48px; }
+:root[data-large] .customer-row { padding-top:14px; padding-bottom:14px; }
+button, a, input, select, textarea { touch-action: manipulation; }
+.icon-btn, .nav-item, .chip, .report-action, .btn { min-height:44px; }
+.icon-btn { min-width:44px; display:inline-flex; align-items:center; justify-content:center; }
+.settings-card { border:1px solid var(--line,#e6dccf); border-radius:18px; padding:16px; background:#fff; margin-bottom:14px; display:flex; flex-direction:column; gap:10px; }
+.settings-card h2 { margin:0; font-size:18px; display:flex; gap:8px; align-items:center; }

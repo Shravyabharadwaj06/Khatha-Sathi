@@ -21,11 +21,13 @@ import Customers from './screens/Customers.jsx';
 import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
+import SettingsScreen from './screens/Settings.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
 import BalanceSheet from './components/BalanceSheet.jsx';
 import ReadbackBar from './components/ReadbackBar.jsx';
+import PinGate from './components/PinGate.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Toast from './components/Toast.jsx';
 
@@ -55,15 +57,25 @@ function draftFromPayload(payload, customers) {
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, append, addCustomer, notify, toast } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast } = app;
   const route = useRoute();
   const lang = settings.language;
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
 
   const [flow, setFlow] = useState(IDLE);
   const flowRef = useRef(IDLE);
   flowRef.current = flow;
 
   const [readback, setReadback] = useState(null);
+  const [pinGate, setPinGate] = useState(null);
   const readbackRef = useRef({ data: null, timer: null, rec: null, seq: 0 });
   const lastReadbackRef = useRef(null);
   const clarifyCtxRef = useRef(null);
@@ -176,6 +188,15 @@ export default function App() {
   };
 
   const commitDraft = (draft, { language = lang } = {}) => {
+    // Sensitive action (write-off) is gated by the PIN; PinGate also accepts a spoken PIN.
+    if (draft.type === 'writeoff' && settings?.pinHash) {
+      setPinGate({ language, draft });
+      return;
+    }
+    performCommit(draft, { language });
+  };
+
+  const performCommit = (draft, { language = lang } = {}) => {
     try {
       let customerId = draft.customer?.id || null;
       let customerName = draft.customer?.name || '';
@@ -450,7 +471,7 @@ export default function App() {
     const aliasMatch = raw.match(/^(?:alias|nickname|upnaam|ಉಪನಾಮ)\s+(.+?)\s+(?:as|to|ko|ಗೆ)\s+(.+)$/i);
     if (aliasMatch) {
       const targetName = aliasMatch[1].trim();
-      const alias = aliasMatch[2].trim().replace(/[.。!?]+$/, '');
+      const alias = aliasMatch[2].trim().replace(/[.।!?]+$/, '');
       const target = findCustomerByName(targetName, customers);
       if (target && alias) {
         try {
@@ -695,6 +716,7 @@ export default function App() {
       if (customer.name) hotwords.push(customer.name);
       for (const alias of customer.aliases || []) if (alias) hotwords.push(alias);
     }
+    for (const w of settings.hotWords || []) if (w) hotwords.push(w);
     const recognizer = createRecognizer({
       lang: language,
       hotwords,
@@ -779,6 +801,24 @@ export default function App() {
     );
   }
 
+  if (!ready && locked) {
+    // Ledger is encrypted at rest: nothing readable until the PIN unlocks it.
+    return (
+      <>
+        <LockScreen lang={lang} />
+        <Toast toast={toast} />
+      </>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="app app--boot" aria-busy="true">
+        <div className="lock-card"><div className="brand-mark"><span className="brand-mark__dot" /> {t(lang, 'app.name')}</div></div>
+      </div>
+    );
+  }
+
   if (locked) {
     return (
       <>
@@ -790,6 +830,7 @@ export default function App() {
 
   return (
     <div className="app">
+      {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
       <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
@@ -805,6 +846,7 @@ export default function App() {
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
+        {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
       </main>
 
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
@@ -844,6 +886,20 @@ export default function App() {
           onOpenCustomer={(customer) => {
             closeFlow();
             navigate(`/customers/${encodeURIComponent(customer.id)}`);
+          }}
+        />
+      ) : null}
+
+      {pinGate ? (
+        <PinGate
+          lang={pinGate.language}
+          pinHash={settings.pinHash}
+          title={t(pinGate.language, 'pin.sensitive')}
+          onClose={() => setPinGate(null)}
+          onSuccess={() => {
+            const { language, draft } = pinGate;
+            setPinGate(null);
+            performCommit(draft, { language });
           }}
         />
       ) : null}

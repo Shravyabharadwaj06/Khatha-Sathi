@@ -73,10 +73,11 @@ export default function Onboarding({ onFinish }) {
       language,
       shopName: shopName.trim() || t(lang, 'app.shopFallback'),
       pinHash: hashPin(pin),
+      pin,
       micGranted: micState === 'granted'
     };
-    completeOnboarding(patch);
-    onFinish?.(patch);
+    Promise.resolve(completeOnboarding(patch)).catch(() => {});
+    onFinish?.({ ...patch, pin: undefined });
   };
 
   return (
