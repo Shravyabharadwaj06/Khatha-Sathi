@@ -17,7 +17,7 @@ import {
   chotuTranscribe,
   chotuVerifyVoice,
   chotuVoiceStatus,
-  ledgerSnapshot
+  ledgerSnapshot, publishVoiceActive
 } from '../lib/chotu.js';
 
 const SESSION_KEY = 'ks-chotu-session-v1';
@@ -288,6 +288,7 @@ export default function Chotu({ lang }) {
       recorderRef.current = recorder;
       recorder.ondataavailable = (event) => { if (event.data?.size) chunksRef.current.push(event.data); };
       recorder.onstop = async () => {
+        publishVoiceActive(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' });
         recorderRef.current = null;
         chunksRef.current = [];
@@ -319,6 +320,7 @@ export default function Chotu({ lang }) {
         }
       };
       recorder.start();
+      publishVoiceActive(true);
       setRecording(true);
       setNote(t(lang, 'chotu.recording'));
       feedback.mic();

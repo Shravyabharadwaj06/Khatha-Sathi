@@ -26,6 +26,7 @@ import SettingsScreen from './screens/Settings.jsx';
 import Chotu from './screens/Chotu.jsx';
 import ChotuWake from './components/ChotuWake.jsx';
 import ChotuOrb from './components/ChotuOrb.jsx';
+import ChotuTakeover from './components/ChotuTakeover.jsx';
 import ReminderCall from './components/ReminderCall.jsx';
 import AppRail from './components/AppRail.jsx';
 import ChotuDock from './components/ChotuDock.jsx';
@@ -1186,6 +1187,7 @@ export default function App() {
 
       <ChotuWake />
       <ChotuOrb onUseAppVoice={() => startVoice()} />
+      <ChotuTakeover onUseAppVoice={() => startVoice()} />
       <BottomNav
         active={route.name}
         lang={lang}

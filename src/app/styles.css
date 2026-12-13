@@ -2966,3 +2966,112 @@ html[lang="kn"] h1, html[lang="kn"] h2, html[lang="kn"] h3, html[lang="kn"] .num
 .chart7__bar { width: 100%; max-width: 36px; background: #1B2A6B; border-radius: 6px 6px 0 0; min-height: 4px; }
 .chart7__value { font-size: var(--text-xs); color: var(--ink-soft); }
 .chart7__label { font-size: var(--text-xs); color: var(--ink-faint); }
+
+/* "Hey Chotu" takeover: bold haldi moment, calm otherwise */
+.chotu-takeover {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: #1B2A6B;
+  color: var(--ink-invert);
+  text-align: center;
+  animation: chotu-panel-in 200ms ease-out;
+}
+.chotu-takeover__edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 10px #F2B705;
+  animation: chotu-edge-blink 300ms ease-in-out 2;
+}
+@keyframes chotu-edge-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+.chotu-takeover__close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  color: var(--ink-invert);
+  background: rgba(255, 255, 255, 0.14);
+}
+.chotu-takeover__orb-wrap { display: grid; place-items: center; }
+.chotu-takeover__orb {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #F2B705;
+  color: #141A33;
+  border: 5px solid #141A33;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  transition: background 200ms ease;
+}
+.chotu-takeover[data-state="listening"] .chotu-takeover__orb { animation: chotu-orb-breathe 1.6s ease-in-out infinite; }
+.chotu-takeover[data-state="checking"] .chotu-takeover__orb { background: #C7CEEA; animation: chotu-orb-pulse 0.9s ease-in-out infinite; }
+.chotu-takeover[data-state="thinking"] .chotu-takeover__orb { background: #34488F; color: #fff; animation: chotu-orb-breathe 2.2s ease-in-out infinite; }
+.chotu-takeover[data-state="speaking"] .chotu-takeover__orb { background: #F2B705; animation: chotu-orb-pulse 0.7s ease-in-out infinite; }
+.chotu-takeover[data-state="confirm"] .chotu-takeover__orb { background: #B3202E; color: #fff; }
+.chotu-takeover[data-state="done"] .chotu-takeover__orb { background: #1F7A4D; color: #fff; }
+.chotu-takeover[data-state="not-recognised"] .chotu-takeover__orb { background: #4A5170; color: #fff; }
+.chotu-takeover__state {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  color: #fff;
+}
+.chotu-takeover__transcript {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: 1.3;
+  max-width: 520px;
+  color: #fff;
+}
+.chotu-takeover__reply { margin: 0; max-width: 460px; color: var(--ink-invert-soft); line-height: 1.5; }
+.chotu-takeover__confirm {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-lg);
+  border-top: 6px solid #F2B705;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: stretch;
+  max-width: 420px;
+  width: 100%;
+}
+.chotu-takeover__confirm p { margin: 0; text-align: left; }
+.chotu-takeover__confirm-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
+.chotu-takeover__hint { color: var(--ink-invert-soft); margin: 0; }
+
+.chotu-turnon-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--surface);
+  border: 2px solid #F2B705;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.chotu-turnon-card__icon {
+  width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; flex: 0 0 auto;
+  background: #F2B705; color: #141A33; border: 2px solid #141A33;
+}
+.chotu-turnon-card__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chotu-takeover__edges { animation: none; box-shadow: inset 0 0 0 10px #F2B705, inset 0 0 42px rgba(242, 183, 5, 0.55); }
+  .chotu-takeover__orb, .app-dock__mic.is-live { animation: none !important; }
+}
