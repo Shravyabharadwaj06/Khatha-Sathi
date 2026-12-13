@@ -88,6 +88,11 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    # Chrome Private Network Access: from the secure app origin, fetches
+    # to 127.0.0.1 are public->private and Chrome preflights them; without
+    # this, CORSMiddleware replies 400 "Disallowed CORS private-network"
+    # and every Chotu call from the browser fails (app shows "offline").
+    allow_private_network=True,
 )
 
 _sessions: dict[str, dict[str, Any]] = {}

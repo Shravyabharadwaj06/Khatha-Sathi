@@ -23,7 +23,12 @@ test('wake phrase accepts English, Hindi and Kannada forms', () => {
 
 test('Chotu endpoint and language helpers are safe defaults', () => {
   assert.equal(chotuEndpoint({}), DEFAULT_CHOTU_ENDPOINT);
-  assert.equal(chotuEndpoint({ chotuEndpoint: 'http://127.0.0.1:8790///' }), 'http://127.0.0.1:8790');
+  assert.equal(DEFAULT_CHOTU_ENDPOINT, 'http://localhost:8790');
+  // Saved settings with the old 127.0.0.1 endpoint are normalized to
+  // localhost: Chrome blocks secure-context fetches to 127.0.0.1 under
+  // Private Network Access, which made Chotu unreachable from the app.
+  assert.equal(chotuEndpoint({ chotuEndpoint: 'http://127.0.0.1:8790///' }), 'http://localhost:8790');
+  assert.equal(chotuEndpoint({ chotuEndpoint: 'http://localhost:8790/' }), 'http://localhost:8790');
   assert.equal(chotuLanguage('hi'), 'Hindi');
   assert.equal(chotuLanguage('kn'), 'Kannada');
   assert.equal(chotuLanguage('en'), 'English');

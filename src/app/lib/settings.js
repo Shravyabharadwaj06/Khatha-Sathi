@@ -34,7 +34,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   backupReminderDismissedAt: 0,     // snoozes the weekly reminder for seven days
   // Phase 12 — optional local Chotu companion (never a cloud endpoint by default)
   chotuEnabled: true,               // local assistant on by default; turn off in Settings
-  chotuEndpoint: 'http://127.0.0.1:8790',
+  chotuEndpoint: 'http://localhost:8790',
   chotuWakeEnabled: true,           // “Hey Chotu” wakes the orb on any page; off in Settings
   chotuWakeMode: 'browser',         // 'browser' (Web Speech) | 'local' (offline model on the Chotu service)
   chotuVoiceLock: false,            // verify the owner’s voice before commands

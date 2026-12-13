@@ -13,6 +13,7 @@ import {
   chotuVerifyVoice,
   ledgerSnapshot, publishVoiceActive
 } from '../lib/chotu.js';
+import { speakText, unlockAudio } from '../lib/speech.js';
 
 const SESSION_KEY = 'ks-chotu-session-v1';
 
@@ -66,12 +67,14 @@ export default function ChotuOrb({ onUseAppVoice }) {
     setLog((current) => [...current.slice(-30), { role, text: String(text ?? ''), ...extra }]);
   }, []);
 
-  // Greeting once, when the panel first opens.
+  // Greeting once, when the panel first opens — spoken as well as shown.
   const greetedRef = useRef(false);
   useEffect(() => {
     if (open && !greetedRef.current) {
       greetedRef.current = true;
       push('assistant', t(lang, 'chotu.greeting'));
+      unlockAudio();
+      speakText(t(lang, 'chotu.greeting'), lang).catch(() => {});
     }
     if (open) {
       const timer = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 250);
@@ -146,6 +149,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       push('assistant', ack.reply || t(lang, 'chotu.committed'));
       notify(t(lang, 'chotu.committed'), 'ok');
       feedback.success();
+      speakText(ack.reply || t(lang, 'chotu.committed'), lang).catch(() => {});
     } catch (error) {
       for (const eventId of appended.reverse()) {
         try { undo(eventId, 'Chotu commit failed'); } catch { /* best effort */ }
@@ -182,6 +186,11 @@ export default function ChotuOrb({ onUseAppVoice }) {
       const result = payload.result || {};
       const entries = Array.isArray(result.pending_entries) ? result.pending_entries : [];
       push('assistant', result.speak_text || result.reply || t(lang, 'chotu.noReply'), { status: result.status });
+      // The panel used to stay silent: replies were text-only here, unlike
+      // the Chotu screen. Speak them (unless a commit ack will speak next).
+      if (!(entries.length && result.status === 'awaiting_local_commit')) {
+        speakText(result.speak_text || result.reply || '', lang).catch(() => {});
+      }
       setHealthState('ok');
       if (entries.length && result.status === 'awaiting_local_commit') {
         await commitEntries(entries, { activeSession: payload.session_id });
@@ -209,6 +218,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       return;
     }
     try {
+      unlockAudio(); // inside the tap gesture, so spoken replies can play later
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });

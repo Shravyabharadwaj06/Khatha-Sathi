@@ -4,9 +4,9 @@
 import { speechLang } from './i18n.js';
 import { gnaniConfigured, voiceRuntime } from './voice/config.js';
 import { createGnaniRecognizer } from './voice/gnani.js';
-import { speak, speakText, stopSpeaking, synthesisSupport as ttsSupport, warmPhrases, clearSpeechCache } from './voice/tts.js';
+import { speak, speakText, stopSpeaking, synthesisSupport as ttsSupport, warmPhrases, clearSpeechCache, unlockAudio, playAudioBlob } from './voice/tts.js';
 
-export { speak, speakText, stopSpeaking, warmPhrases, clearSpeechCache };
+export { speak, speakText, stopSpeaking, warmPhrases, clearSpeechCache, unlockAudio, playAudioBlob };
 
 export function browserRecognitionSupport() {
   if (typeof window === 'undefined') return false;

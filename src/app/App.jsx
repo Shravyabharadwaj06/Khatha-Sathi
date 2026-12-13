@@ -6,7 +6,7 @@ import { buildDraft, findCustomerByName, draftFromConfirmPayload } from './lib/d
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
 import {
-  createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases
+  createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases, unlockAudio
 } from './lib/speech.js';
 import {
   gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor
@@ -1052,6 +1052,7 @@ export default function App() {
     stopReadback();
     stopSpeaking();
     if (!keepContext) clarifyCtxRef.current = null;
+    unlockAudio(); // inside the tap gesture, so spoken replies can play later
     feedback.mic();
 
     if (!speechRecognitionSupport()) {
