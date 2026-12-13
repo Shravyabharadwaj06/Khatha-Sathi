@@ -23,6 +23,8 @@ import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
 import DisputesInbox from './screens/DisputesInbox.jsx';
 import SettingsScreen from './screens/Settings.jsx';
+import Chotu from './screens/Chotu.jsx';
+import ChotuWake from './components/ChotuWake.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -37,13 +39,14 @@ import BahiImport from './screens/BahiImport.jsx';
 import Suppliers from './screens/Suppliers.jsx';
 import { parseSupplierCommand } from './lib/supplier.js';
 import { parsePromiseCommand } from './lib/collections.js';
+import { applyCorrections, parseCreditCheckCommand, buildLedgers, creditCheck } from './lib/credit.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning, events: allEvents, creditConfig, creditLimits } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -59,6 +62,13 @@ export default function App() {
   const [flow, setFlow] = useState(IDLE);
   const flowRef = useRef(IDLE);
   flowRef.current = flow;
+
+  // The wake-phrase listener must release the microphone while another voice flow runs.
+  useEffect(() => {
+    const active = flow.mode !== 'idle';
+    window.__ksVoiceActive = active;
+    window.dispatchEvent(new CustomEvent('khatha:voice-state', { detail: { active } }));
+  }, [flow.mode]);
 
   const [readback, setReadback] = useState(null);
   const [pinGate, setPinGate] = useState(null);
@@ -583,7 +593,9 @@ export default function App() {
   };
 
   const handleVoiceText = async (text, language = lang) => {
-    const value = String(text ?? '').trim();
+    // Phase 13 — Learn Your Shop: fix mis-hearings the shopkeeper has confirmed
+    // ("Ramu" -> "Ramesh") before anything parses the transcript.
+    const value = applyCorrections(String(text ?? '').trim(), settings.learnedCorrections || []).corrected;
     const session = ++sessionRef.current;
     if (!value) {
       setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.heardNothing') });
@@ -597,6 +609,30 @@ export default function App() {
     setFlow({ mode: 'voice', state: 'thinking', transcript: value, error: '' });
 
     if (handleVoiceCustomerCommand(value, language)) return;
+
+    // Phase 13 — safe credit check by voice: "Ramesh ko 500 aur de sakta hoon?"
+    // Computed by code, spoken back; the shopkeeper still decides.
+    const creditAsk = parseCreditCheckCommand(value, customers);
+    if (creditAsk) {
+      try {
+        const ledgerRow = buildLedgers(allEvents).get(creditAsk.customerId) || null;
+        const result = creditCheck(ledgerRow, creditAsk.amount, creditConfig, Date.now(), {
+          creditLimit: creditLimits?.[creditAsk.customerId] || null
+        });
+        const spoken = `${t(language, `credit.indicator.${result.indicator}`)} ${result.headline} ${result.reasons[0]?.text || ''}`;
+        stopReadback();
+        feedback.tap();
+        speakText(spoken, language).catch(() => {});
+        notify(spoken, result.indicator === 'red' ? 'error' : 'ok');
+        setFlow(IDLE);
+        navigate(`/customers/${encodeURIComponent(creditAsk.customerId)}`);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
 
     // Collections: a spoken "kal dunga" becomes a tracked promise, not a balance edit.
     const promise = parsePromiseCommand(value, customers, { now: Date.now() });
@@ -820,7 +856,8 @@ export default function App() {
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
       feedback.error();
       speakText(message, language).catch(() => {});
-    } catch {
+    } catch (err) {
+      console.error('[voice-flow] handleVoiceText failed', err);
       if (session !== sessionRef.current) return;
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: t(language, 'voice.error') });
       feedback.error();
@@ -1032,8 +1069,10 @@ export default function App() {
         {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
         {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
         {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
+        {route.name === 'chotu' ? <Chotu lang={lang} /> : null}
       </main>
 
+      <ChotuWake />
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
 
       {flow.mode === 'review' ? (
