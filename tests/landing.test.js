@@ -10,7 +10,7 @@ test('landing: entry is registered in the Vite build', () => {
   assert.ok(existsSync(new URL('../landing.html', import.meta.url)));
   assert.match(read('vite.config.js'), /landing:\s*'landing\.html'/);
   assert.match(read('landing.html'), /src\/landing\/main\.jsx/);
-  assert.match(read('landing.html'), /theme-color" content="#7952D5"/);
+  assert.match(read('landing.html'), /theme-color" content="#1B2A6B"/);
 });
 
 test('landing: assets ship in public/', () => {
@@ -30,13 +30,20 @@ test('landing: supplied front-end replaced in — Setup flow + functional Chotu 
   assert.match(read('src/landing/Landing.jsx'), /<ChotuLandingOrb \/>/);
 });
 
-test('app theme: tokens carry the Chotu palette and display font', () => {
+test('app theme: tokens carry the signboard palette and self-hosted fonts', () => {
   const tokens = read('design/tokens.css');
-  assert.match(tokens, /--green-700:\s+#7952D5/i);
-  assert.match(tokens, /--surface-ink:\s+#30213D/i);
-  assert.match(tokens, /--font-display:.*Space Grotesk/);
-  assert.match(read('index.html'), /Space\+Grotesk/);
-  assert.match(read('src/app/styles.css'), /Chotu design theme/);
+  assert.match(tokens, /--green-700:\s+#1B2A6B/i);   // Neel primary
+  assert.match(tokens, /--surface-ink:\s+#1B2A6B/i); // Neel hero
+  assert.match(tokens, /--saffron-500:\s+#F2B705/i); // Haldi (Chotu/mic/wake)
+  assert.match(tokens, /--red-600:\s+#B3202E/i);     // Bahi red
+  assert.match(tokens, /--tulsi:\s+#1F7A4D/i);       // Tulsi payments
+  assert.match(tokens, /--font-display:.*Baloo 2/);
+  assert.match(tokens, /--font-sans:.*Mukta/);
+  // Offline-safe: fonts come from @fontsource, never a webfont CDN.
+  assert.doesNotMatch(read('index.html'), /fonts\.googleapis\.com/);
+  assert.doesNotMatch(read('src/landing/landing.css'), /fonts\.googleapis\.com/);
+  assert.match(read('src/app/main.jsx'), /@fontsource\/baloo-2/);
+  assert.match(read('src/app/styles.css'), /Signboard theme/);
 });
 
 test('landing: every built screen is featured with a deep link into the app', () => {

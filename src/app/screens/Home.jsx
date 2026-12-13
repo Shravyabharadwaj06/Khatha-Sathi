@@ -191,7 +191,7 @@ export default function Home({ lang, onVoice, onManual }) {
                     {event.data?.items?.length ? <span className="tiny muted">{event.data.items.join(' · ')}</span> : null}
                     {disputed ? <span className="disputed-chip"><ShieldAlert size={12} /> {t(lang, 'dispute.underDispute')}</span> : null}
                   </div>
-                  <div className={`entry-row__amount${isCredit ? '' : ' is-payment'}`}>
+                  <div className={`entry-row__amount${isCredit ? '' : event.type === 'writeoff' ? ' is-writeoff' : ' is-payment'}`}>
                     <span className="num">{isCredit ? '+' : '−'}{rupees(event.data?.amount)}</span>
                     {isCredit ? <ArrowUpRight size={14} /> : <ArrowDownLeft size={14} />}
                   </div>

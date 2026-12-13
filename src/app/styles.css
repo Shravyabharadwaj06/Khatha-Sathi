@@ -2663,49 +2663,77 @@ button, a, input, select, textarea { touch-action: manipulation; }
 }
 
 /* ==========================================================================
-   Chotu design theme (from the supplied Chotu front-end): purple brand,
-   plum ink, Space Grotesk headings. Token values live in design/tokens.css;
-   these rules restyle the signature surfaces to match the new design while
-   every screen, flow and feature stays exactly as built.
+   Signboard theme: painted shop signs + red-cloth bahi-khata. Flat Neel,
+   Haldi for Chotu/mic/wake only, Bahi red udhaar, Tulsi payments. No
+   gradient blobs, no glass. Token values live in design/tokens.css; every
+   screen, flow and feature stays exactly as built — only the look changes.
    ========================================================================== */
-h1, h2, h3, .shop-id__name {
+h1, h2, h3, .shop-id__name, .num {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+}
+h1, h2, h3 { letter-spacing: 0; }
+html[lang="kn"] h1, html[lang="kn"] h2, html[lang="kn"] h3, html[lang="kn"] .num {
+  font-family: "Baloo Tamma 2", "Baloo 2", var(--font-display);
 }
 
 .balance-hero {
-  background: linear-gradient(140deg, #30213D 0%, #4b3473 52%, #7952D5 115%);
-  box-shadow: 0 18px 40px rgba(88, 58, 168, 0.35);
+  background: #1B2A6B;
+  border-bottom: 6px solid #F2B705;
+  box-shadow: 0 10px 26px rgba(20, 26, 51, 0.28);
 }
-.balance-hero::after {
-  background: radial-gradient(circle, rgba(220, 203, 250, 0.35) 0%, transparent 68%);
-}
-.verified-chip.is-ok { color: #DCCBFA; }
+.balance-hero::after { display: none; }
+.verified-chip.is-ok { color: #F2B705; }
 
 .btn--primary {
-  background: linear-gradient(135deg, #8F6BE0, #7952D5 55%, #6540BE);
+  background: #1B2A6B;
   border-color: transparent;
-  box-shadow: 0 8px 20px rgba(121, 82, 213, 0.35);
+  box-shadow: 0 6px 16px rgba(27, 42, 107, 0.35);
 }
-.btn--primary:hover { background: linear-gradient(135deg, #7952D5, #6540BE); border-color: transparent; }
-.undo-bar .btn--primary { background: linear-gradient(135deg, #8F6BE0, #7952D5 55%, #6540BE); border-color: transparent; }
+.btn--primary:hover { background: #24377F; border-color: transparent; }
+.undo-bar .btn--primary { background: #1B2A6B; border-color: transparent; }
 
 .nav-mic {
-  background: linear-gradient(160deg, #9B7BEA, #7952D5 55%, #5D3EC9);
-  box-shadow: 0 12px 30px rgba(121, 82, 213, 0.5);
+  background: #F2B705;
+  color: #141A33;
+  box-shadow: 0 10px 24px rgba(242, 183, 5, 0.45);
 }
-.nav-mic__ring { border-color: rgba(121, 82, 213, 0.45); }
+.nav-mic__ring { border-color: rgba(242, 183, 5, 0.55); }
 
 .voice-orb {
-  background: radial-gradient(circle at 32% 26%, #9B7BEA, #5D3EC9);
-  box-shadow: 0 16px 44px rgba(121, 82, 213, 0.45);
+  background: #F2B705;
+  color: #141A33;
+  box-shadow: 0 16px 44px rgba(242, 183, 5, 0.45);
 }
-.hero-mic svg { color: var(--saffron-500); }
+.hero-mic svg { color: var(--saffron-600); }
+
+/* Ledger rows: udhaar in bahi red, payments in tulsi, amounts aligned right. */
+.entry-row__amount { color: var(--red-600); }
+.entry-row__amount.is-payment { color: var(--tulsi); }
+.entry-row__amount.is-writeoff { color: var(--ink-soft); }
+.customer-row { border-bottom: 1px solid var(--line); }
+.customer-row .num { text-align: right; }
 
 .avatar--t2 { background: #EFE9FB; border-color: #DCCBFA; color: var(--green-900); }
 
+/* The wake moment gets the boldness: flat haldi orb, neel ring, bahi-red recording. */
+.chotu-orb {
+  background: #F2B705;
+  color: #141A33;
+  border: 3px solid #1B2A6B;
+  box-shadow: 0 10px 24px rgba(242, 183, 5, 0.5);
+}
+.chotu-orb.is-recording { background: #B3202E; color: #fff; }
+.chotu-panel__head { background: #1B2A6B; border-bottom: 4px solid #F2B705; }
+.chotu-msg--user { background: #1B2A6B; }
+.chotu-panel__pending { border-color: #1B2A6B; background: #EDF0F7; }
+.chotu-orb__hint { background: #1B2A6B; color: #F2B705; box-shadow: 0 4px 14px rgba(20, 26, 51, 0.35); }
+@keyframes chotu-orb-breathe {
+  0%, 100% { box-shadow: 0 10px 24px rgba(242, 183, 5, 0.5), 0 0 0 0 rgba(242, 183, 5, 0.4); }
+  50% { box-shadow: 0 10px 24px rgba(242, 183, 5, 0.5), 0 0 0 10px rgba(242, 183, 5, 0); }
+}
+
 .onboarding-flow .btn--primary,
-.lock-screen .btn--primary { box-shadow: 0 8px 20px rgba(121, 82, 213, 0.35); }
+.lock-screen .btn--primary { box-shadow: 0 8px 20px rgba(20, 26, 51, 0.3); }
 
 /* Reminder voice call (incoming due-reminder / outbound customer call) */
 .reminder-call {
@@ -2761,7 +2789,7 @@ h1, h2, h3, .shop-id__name {
 .reminder-call__bars i {
   width: 6px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #DCCBFA, #7952D5);
+  background: #F2B705;
   animation: reminder-bars 1s ease-in-out infinite;
 }
 .reminder-call__bars i:nth-child(1) { height: 12px; animation-delay: 0s; }
