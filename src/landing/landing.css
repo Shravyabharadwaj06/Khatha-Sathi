@@ -1545,45 +1545,114 @@ footer {
   50% { transform: translateY(-12px) rotate(8deg); }
 }
 
-/* Feature cards (Khatha-Sathi landing): whole card links into the real app screen. */
-.feature-card {
-  display: block;
-  text-decoration: none;
-  color: inherit;
-}
-
+/* --- Khatha-Sathi integration: feature cards + floating Chotu (same-page assistant) --- */
+.feature-card { display: block; text-decoration: none; color: inherit; }
 .feature-image {
   height: 120px;
   background:
     radial-gradient(circle at 85% 15%, rgba(255, 139, 69, 0.55), transparent 55%),
     linear-gradient(135deg, var(--purple), var(--plum));
 }
-
 .feature-image span {
-  position: static;
-  width: auto;
-  height: auto;
-  display: block;
-  padding: 22px 0 0 22px;
-  background: none;
-  border: 0;
-  backdrop-filter: none;
-  color: var(--white);
-  font-size: 34px;
-  letter-spacing: 0.02em;
+  position: static; width: auto; height: auto; display: block;
+  padding: 22px 0 0 22px; background: none; border: 0; backdrop-filter: none;
+  color: var(--white); font-size: 34px; letter-spacing: 0.02em;
 }
-
 .feature-open {
-  display: inline-block;
-  margin-top: 16px;
-  color: var(--purple);
-  font-family: "Space Grotesk", "Inter", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  display: inline-block; margin-top: 16px; color: var(--purple);
+  font-family: "Space Grotesk", "Inter", sans-serif; font-size: 13px;
+  font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
 }
+.feature-card:hover .feature-open { color: var(--cherry); }
 
-.feature-card:hover .feature-open {
-  color: var(--cherry);
+.chotu-orb-wrap {
+  position: fixed; right: 22px; bottom: 22px; z-index: 120;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
 }
+.chotu-orb__hint {
+  font-size: 11px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, #7952d5, #5d3ec9);
+  padding: 3px 10px; border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(121, 82, 213, 0.35);
+}
+.chotu-orb {
+  width: 60px; height: 60px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.75);
+  display: grid; place-items: center;
+  color: #fff; font-size: 26px; cursor: pointer;
+  background: linear-gradient(145deg, #9b7bea, #7952d5 55%, #5d3ec9);
+  box-shadow: 0 12px 30px rgba(121, 82, 213, 0.45);
+  animation: chotu-orb-breathe 3.2s ease-in-out infinite;
+}
+.chotu-orb:active { transform: scale(.94); }
+.chotu-orb.is-listening { animation: chotu-orb-pulse 1.4s ease-in-out infinite; }
+.chotu-orb.is-recording { animation: chotu-orb-pulse .8s ease-in-out infinite; background: linear-gradient(145deg, #f0647a, #e94355 60%, #c92f44); }
+@keyframes chotu-orb-breathe {
+  0%,100% { box-shadow: 0 12px 30px rgba(121,82,213,.45), 0 0 0 0 rgba(121,82,213,.35); }
+  50% { box-shadow: 0 12px 30px rgba(121,82,213,.45), 0 0 0 10px rgba(121,82,213,0); }
+}
+@keyframes chotu-orb-pulse { 0%,100% { transform: scale(1);} 50% { transform: scale(1.13);} }
+.chotu-orb-backdrop { position: fixed; inset: 0; z-index: 110; background: rgba(24,16,40,.28); }
+.chotu-panel {
+  position: fixed; z-index: 120; right: 16px; bottom: 96px;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(72vh, 580px);
+  display: flex; flex-direction: column;
+  background: #fffdf8; border: 1px solid rgba(121,82,213,.35);
+  border-radius: 22px; box-shadow: 0 24px 60px rgba(38,22,74,.35);
+  overflow: hidden; animation: chotu-panel-in 220ms ease-out;
+  font-family: "Inter", sans-serif; color: var(--ink);
+}
+@keyframes chotu-panel-in { from { opacity: 0; transform: translateY(14px) scale(.98);} to { opacity: 1; transform: none;} }
+.chotu-panel__head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; color: #fff;
+  background: linear-gradient(135deg, #7952d5, #5d3ec9);
+}
+.chotu-panel__avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center; font-size: 17px;
+  background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.45);
+}
+.chotu-panel__titles { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.chotu-panel .small { font-size: 12px; }
+.chotu-panel .muted { color: #655c6d; }
+.chotu-panel__head .muted { color: rgba(255,255,255,.85); }
+.chotu-panel .icon-btn {
+  width: 38px; height: 38px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.18); color: inherit; font-size: 16px;
+}
+.chotu-panel__head .icon-btn { color: #fff; }
+.chotu-panel__log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 130px; }
+.chotu-msg { max-width: 88%; padding: 9px 12px; border-radius: 16px; font-size: 14px; line-height: 1.5; }
+.chotu-msg p { margin: 0; }
+.chotu-msg--user { align-self: flex-end; background: #7952d5; color: #fff; border-bottom-right-radius: 4px; }
+.chotu-msg--assistant { align-self: flex-start; background: #efe9fb; border-bottom-left-radius: 4px; }
+.chotu-panel__quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.chotu-chip {
+  font-size: 12px; font-weight: 600; color: #5d3ec9; text-decoration: none;
+  border: 1px solid rgba(121,82,213,.5); border-radius: 999px; padding: 5px 11px;
+  background: #faf7ff;
+}
+.chotu-chip:hover { background: #7952d5; color: #fff; }
+.chotu-panel__form { display: flex; gap: 8px; align-items: center; padding: 4px 12px 8px; }
+.chotu-panel .plain-input {
+  flex: 1; min-width: 0; font: inherit; font-size: 14px;
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(48,33,61,.25); background: #fff; color: var(--ink);
+}
+.chotu-panel .plain-input:focus { outline: 2px solid rgba(121,82,213,.45); outline-offset: 1px; }
+.chotu-panel__mic { background: #efe9fb !important; color: #5d3ec9 !important; }
+.chotu-panel__mic.is-recording { background: #e94355 !important; color: #fff !important; }
+.chotu-panel .btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 14px; font-weight: 600;
+  padding: 9px 14px; border-radius: 12px; border: 0; cursor: pointer;
+}
+.chotu-panel .btn--primary { background: #7952d5; color: #fff; }
+.chotu-panel .btn--primary:disabled { opacity: .45; cursor: default; }
+.chotu-panel__send { flex: 0 0 auto; }
+.chotu-panel__hint { padding: 0 14px 12px; margin: 0; }
+.chotu-panel__hint a { color: #5d3ec9; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .chotu-orb, .chotu-panel { animation: none; } }
