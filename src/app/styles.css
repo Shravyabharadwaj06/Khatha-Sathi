@@ -2784,3 +2784,15 @@ h1, h2, h3, .shop-id__name {
 @media (prefers-reduced-motion: reduce) {
   .reminder-call__bars i, .reminder-call__ring { animation: none; }
 }
+
+.pending-banner {
+  position: sticky;
+  top: 0;
+  z-index: 49;
+  background: #efe9fb;
+  color: #4a3473;
+  padding: 7px 14px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}

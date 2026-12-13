@@ -10,6 +10,7 @@ import { speakText } from '../lib/speech.js';
 import { navigate } from '../lib/router.js';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import { hashPin } from '../lib/settings.js';
+import { pilotMetrics } from '../lib/pilot.js';
 import { ForecastCard } from '../components/CreditPanels.jsx';
 
 function download(filename, content, type) {
@@ -33,6 +34,7 @@ export default function Reports({ lang }) {
   } = useApp();
 
   const chain = useMemo(() => verify(), [verify, events]);
+  const pilot = useMemo(() => pilotMetrics({ customers, events }), [customers, events]);
   const overdue = totalOverdue(ageing);
   const buckets = [
     ['customers.age0', ageing.d0_7 || 0],
@@ -138,6 +140,18 @@ export default function Reports({ lang }) {
       </section>
 
       <ForecastCard lang={lang} />
+
+      <section className="settings-card pilot-card">
+        <h2>{t(lang, 'pilot.title')}</h2>
+        <div className="stat-grid">
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.entries')}</span><span className="num">{pilot.entriesInWindow}</span></div>
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.perDay')}</span><span className="num">{pilot.entriesPerDay}</span></div>
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.activeCustomers')}</span><span className="num">{pilot.activeCustomersInWindow}</span></div>
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.outstanding')}</span><span className="num">{rupees(pilot.outstanding)}</span></div>
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.fixRate')}</span><span className="num">{pilot.fixRate}%</span></div>
+          <div className="stat-card"><span className="small muted">{t(lang, 'pilot.promises')}</span><span className="num">{pilot.promises.kept} / {pilot.promises.broken} / {pilot.promises.open}</span></div>
+        </div>
+      </section>
 
       <button type="button" className={`chain-card chain-card--link${chain.ok ? ' is-ok' : ' is-bad'}`} onClick={() => { feedback.tap(); navigate('/audit'); }}>
         <span className="chain-card__icon">{chain.ok ? <ShieldCheck size={24} /> : <ShieldAlert size={24} />}</span>

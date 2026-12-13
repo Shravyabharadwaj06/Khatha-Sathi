@@ -13,6 +13,7 @@ import { createBackup, unwrapBackup } from '../lib/backup.js';
 import { createLedger } from '../../ledger/api.js';
 import { resolveName, coreName } from '../lib/credit.js';
 import { DEFAULT_CHOTU_ENDPOINT, chotuHealth } from '../lib/chotu.js';
+import { buildSyncPayload, planSyncMerge } from '../lib/sync.js';
 
 function download(filename, content, type) {
   const blob = new Blob([content], { type });
@@ -148,6 +149,73 @@ export default function Settings({ lang, onTestReminderCall }) {
   const setReceiptChannel = (channel) => {
     feedback.tap();
     updateSettings({ receiptChannel: channel });
+  };
+
+  const [syncPlan, setSyncPlan] = useState(null);
+  const [offlineResults, setOfflineResults] = useState(null);
+  const syncFileRef = useRef(null);
+
+  const exportSync = () => {
+    feedback.tap();
+    download('khatha-sync.json', JSON.stringify(buildSyncPayload(ledger.exportJSON())), 'application/json');
+    notify(t(lang, 'common.done'), 'ok');
+  };
+
+  const importSync = async (file) => {
+    try {
+      const payload = JSON.parse(await file.text());
+      const plan = planSyncMerge(ledger.exportJSON(), payload);
+      setSyncPlan(plan);
+      if (plan.status === 'invalid') notify(t(lang, 'sync.planInvalid'), 'error');
+    } catch {
+      setSyncPlan({ status: 'invalid' });
+      notify(t(lang, 'sync.planInvalid'), 'error');
+    }
+  };
+
+  const applySync = async () => {
+    if (syncPlan?.status !== 'fast-forward') return;
+    try {
+      await saveLedgerSnapshot(syncPlan.snapshot, { pin: null });
+      notify(t(lang, 'sync.applied', { count: syncPlan.newEvents }), 'ok');
+      feedback.success();
+      window.setTimeout(() => window.location.reload(), 400);
+    } catch {
+      notify(t(lang, 'settings.restoreFailed'), 'error');
+      feedback.error();
+    }
+  };
+
+  const runOfflineCheck = async () => {
+    feedback.tap();
+    const results = [];
+    try {
+      const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      results.push({ key: 'sw', ok: Boolean(registration) });
+    } catch { results.push({ key: 'sw', ok: false }); }
+    try {
+      const estimate = await navigator.storage?.estimate?.();
+      results.push({ key: 'storage', ok: estimate ? (estimate.quota || 0) > (estimate.usage || 0) : false });
+    } catch { results.push({ key: 'storage', ok: false }); }
+    try {
+      results.push({ key: 'persisted', ok: Boolean(await navigator.storage?.persisted?.()) });
+    } catch { results.push({ key: 'persisted', ok: false }); }
+    try {
+      await new Promise((resolve, reject) => {
+        const request = window.indexedDB.open('ks-offline-probe', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('kv');
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put('ok', 'probe');
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+        request.onerror = () => reject(request.error);
+      });
+      results.push({ key: 'idb', ok: true });
+    } catch { results.push({ key: 'idb', ok: false }); }
+    setOfflineResults(results);
   };
 
   const toggleNotifications = async () => {
@@ -427,6 +495,48 @@ export default function Settings({ lang, onTestReminderCall }) {
           <button type="button" className="report-action" onClick={() => fileRef.current?.click()}><Upload size={21} /><span>{t(lang, 'settings.restore')}</span></button>
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) restoreFile(f); e.target.value = ''; }} />
+      </section>
+
+      <section className="settings-card">
+        <h2><RefreshCw size={18} /> {t(lang, 'sync.title')}</h2>
+        <p className="small muted">{t(lang, 'sync.hint')}</p>
+        <div className="report-actions">
+          <button type="button" className="report-action" onClick={exportSync}><Download size={21} /><span>{t(lang, 'sync.export')}</span></button>
+          <button type="button" className="report-action" onClick={() => syncFileRef.current?.click()}><Upload size={21} /><span>{t(lang, 'sync.import')}</span></button>
+        </div>
+        <input ref={syncFileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importSync(f); e.target.value = ''; }} />
+        {syncPlan ? (
+          <div className="sync-plan">
+            {syncPlan.status === 'fast-forward' ? (
+              <>
+                <p className="small">{t(lang, 'sync.planFastForward', { count: syncPlan.newEvents })}</p>
+                <button type="button" className="btn btn--primary btn--sm" onClick={applySync}>{t(lang, 'sync.apply')}</button>
+              </>
+            ) : syncPlan.status === 'up-to-date' ? (
+              <p className="small muted">{t(lang, 'sync.planUpToDate')}</p>
+            ) : syncPlan.status === 'diverged' ? (
+              <p className="small" role="alert">{t(lang, 'sync.planDiverged')}</p>
+            ) : (
+              <p className="small" role="alert">{t(lang, 'sync.planInvalid')}</p>
+            )}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="settings-card">
+        <h2><Shield size={18} /> {t(lang, 'offlinecheck.title')}</h2>
+        <p className="small muted">{t(lang, 'offlinecheck.hint')}</p>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={runOfflineCheck}>{t(lang, 'offlinecheck.run')}</button>
+        {offlineResults ? (
+          <ul className="history-list">
+            {offlineResults.map((result) => (
+              <li key={result.key} className="history-row">
+                <span>{t(lang, `offlinecheck.${result.key}`)}</span>
+                <strong>{result.ok ? t(lang, 'offlinecheck.yes') : t(lang, 'offlinecheck.no')}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className="settings-card">

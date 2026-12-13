@@ -51,7 +51,7 @@ const READBACK_WINDOW_MS = 6000;
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning, events: allEvents, creditConfig, creditLimits } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning, pendingWrites, events: allEvents, creditConfig, creditLimits } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -1097,6 +1097,13 @@ export default function App() {
   return (
     <div className="app">
       {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
+      {pendingWrites > 0 ? (
+        <div className="pending-banner" role="status" aria-live="polite">
+          {online
+            ? t(lang, 'sync.pending', { count: pendingWrites })
+            : t(lang, 'sync.queuedOffline', { count: pendingWrites })}
+        </div>
+      ) : null}
       {storageWarning ? (
         <div className="storage-banner" role="alert">
           <span>{t(lang, storageWarning)}</span>
