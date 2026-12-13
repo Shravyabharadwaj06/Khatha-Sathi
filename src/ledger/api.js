@@ -187,6 +187,102 @@ export function createLedger({
     return { ...shop };
   }
 
+  /**
+   * Update a customer profile (name/phone/aliases). Profile data only; chain untouched.
+   *
+   * Renaming keeps the previous name as an alias, so entries and voice commands that still
+   * use the old name keep resolving to this customer. The new normalized name is always an
+   * alias too, which is what the NLU matcher expects.
+   */
+  function updateCustomer(id, patch = {}) {
+    const customer = customerList.find((c) => c.id === id);
+    if (!customer) throw new LedgerError('NO_CUSTOMER', `updateCustomer: unknown customer "${id}"`);
+    const previousName = customer.name;
+    if (patch.name !== undefined) {
+      const name = String(patch.name).trim().replace(/\s+/g, ' ').slice(0, 60);
+      if (!name) throw new LedgerError('NO_NAME', 'updateCustomer: name is required');
+      customer.name = name;
+    }
+    if (patch.phone !== undefined) {
+      const phone = String(patch.phone ?? '').trim().slice(0, 20);
+      customer.phone = phone || null;
+    }
+    if (patch.aliases !== undefined) {
+      const norm = normName(customer.name);
+      const extras = (Array.isArray(patch.aliases) ? patch.aliases : [])
+        .map((a) => String(a ?? '').trim().slice(0, 60))
+        .filter(Boolean)
+        .filter((a) => normName(a) !== norm);
+      customer.aliases = [...new Set([norm, ...extras])];
+    } else if (patch.alias !== undefined) {
+      const alias = String(patch.alias ?? '').trim().slice(0, 60);
+      if (alias && normName(alias) !== normName(customer.name)) {
+        customer.aliases = [...new Set([...(customer.aliases || []), alias])];
+      }
+    }
+
+    // Always keep the current normalized name, and never lose the name being replaced.
+    const norm = normName(customer.name);
+    const aliases = new Set([norm, ...(customer.aliases || [])]);
+    const prevNorm = normName(previousName);
+    if (prevNorm && prevNorm !== norm) aliases.add(prevNorm);
+    customer.aliases = [...aliases];
+
+    const copy = { ...customer, aliases: [...customer.aliases] };
+    emit({ kind: 'customer', customer: copy });
+    return copy;
+  }
+
+  /**
+   * Merge source customer into target. Append-only: live money events belonging to source
+   * are corrected to point at target (auditable). Profile names/aliases/phone are merged;
+   * source is marked mergedInto. No event bytes are rewritten.
+   */
+  function mergeCustomers({ fromId, intoId } = {}, opts = {}) {
+    if (!fromId || !intoId || fromId === intoId) {
+      throw new LedgerError('BAD_MERGE', 'mergeCustomers: fromId and intoId must be different customers');
+    }
+    const source = customerList.find((c) => c.id === fromId);
+    const target = customerList.find((c) => c.id === intoId);
+    if (!source) throw new LedgerError('NO_CUSTOMER', `mergeCustomers: unknown source "${fromId}"`);
+    if (!target) throw new LedgerError('NO_CUSTOMER', `mergeCustomers: unknown target "${intoId}"`);
+    if (source.mergedInto) throw new LedgerError('ALREADY_MERGED', `mergeCustomers: ${fromId} is already merged`);
+    if (target.mergedInto) throw new LedgerError('ALREADY_MERGED', `mergeCustomers: cannot merge into ${intoId}, it is already merged into ${target.mergedInto}`);
+
+    const state = replay(log, { asOf: opts.at ?? now() });
+    const moved = [];
+    for (const ev of log) {
+      if (!TARGETABLE.has(ev.type)) continue;
+      const cur = state.byId.get(ev.id);
+      if (!cur || cur.voided) continue;
+      if (cur.customerId !== fromId) continue;
+      // Append a correction that re-points the effect to the target customer.
+      const corrected = append('correction', {
+        targetId: ev.id,
+        patch: { customerId: intoId },
+        reason: opts.reason || `Merged ${source.name} into ${target.name}`
+      }, { at: opts.at, actor: opts.actor });
+      moved.push(corrected.id);
+    }
+
+    const mergedAliases = [...new Set([
+      ...(target.aliases || []),
+      ...(source.aliases || []),
+      normName(source.name),
+      source.name
+    ].filter(Boolean))];
+    target.aliases = mergedAliases.filter((a) => normName(a) !== normName(target.name));
+    if (!target.phone && source.phone) target.phone = source.phone;
+    source.mergedInto = intoId;
+    source.mergedAt = opts.at ?? now();
+    source.aliases = [...new Set([...(source.aliases || []), normName(source.name)])];
+
+    const targetCopy = { ...target, aliases: [...(target.aliases || [])] };
+    const sourceCopy = { ...source, aliases: [...(source.aliases || [])] };
+    emit({ kind: 'customer', customer: targetCopy, mergedFrom: sourceCopy, moved: moved.length });
+    return { target: targetCopy, source: sourceCopy, moved: moved.length };
+  }
+
   const state = (opts) => replay(log, opts);
 
   return {
@@ -272,6 +368,8 @@ export function createLedger({
     append,
     appendSupplier,
     addCustomer,
+    updateCustomer,
+    mergeCustomers,
     updateShop,
 
     /** Demo/test helper: append an event and return the new derived balance for that customer. */

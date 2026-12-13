@@ -2116,3 +2116,57 @@
   .voice-orb { width: 92px; height: 92px; margin-bottom: var(--space-4); }
   .voice-orb svg { width: 34px; height: 34px; }
 }
+
+/* Phase 7: audit trail, filters, status dots, edit/merge */
+.filter-chips { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 10px; margin:2px 0 8px; }
+.chip { border:1px solid var(--line,#e6dccf); background:var(--paper,#fffaf3); color:var(--ink,#2a2118); border-radius:999px; padding:8px 12px; font:inherit; font-size:13px; white-space:nowrap; }
+.chip.is-active { background:var(--ink,#2a2118); color:#fff; border-color:var(--ink,#2a2118); }
+.chip--static { display:inline-flex; align-items:center; gap:6px; }
+.chip__x { border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:0 2px; }
+
+.status-dot { width:10px; height:10px; border-radius:50%; flex:0 0 10px; margin-top:4px; background:#b8b0a3; box-shadow:0 0 0 3px rgba(0,0,0,0.03); }
+.status-dot--due { background:#d97706; }
+.status-dot--due8 { background:#ea580c; }
+.status-dot--overdue { background:#dc2626; }
+.status-dot--clear { background:#16a34a; }
+.status-dot--advance { background:#0f766e; }
+.customer-row .status-dot { margin-right:8px; }
+
+.chain-card--link { width:100%; text-align:left; cursor:pointer; border:1px solid var(--line,#e6dccf); }
+.chain-card__text { flex:1; }
+.chain-card__cta { display:inline-flex; align-items:center; gap:4px; color:var(--saffron,#b85c2c); font-weight:600; margin-top:6px; }
+
+.audit-rows { display:flex; flex-direction:column; gap:8px; }
+.audit-row { display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; padding:12px; border:1px solid var(--line,#e6dccf); border-radius:16px; background:var(--paper,#fffaf3); }
+.audit-row.is-selected { border-color:var(--saffron,#b85c2c); box-shadow:0 0 0 2px rgba(184,92,44,.12); }
+.audit-row.is-undone { opacity:.65; }
+.audit-row__seq { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:12px; font-weight:700; background:#efe7da; color:var(--ink,#2a2118); flex:0 0 34px; }
+.audit-row__seq--credit { background:#f7e7d7; color:#a34a1a; }
+.audit-row__seq--payment { background:#e7f2e8; color:#1f6a3a; }
+.audit-row__seq--correction { background:#eef1fb; color:#3f51a8; }
+.audit-row__seq--undo { background:#f3ece8; color:#7a5a4a; }
+.audit-row__main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.audit-row__right { display:flex; align-items:center; gap:8px; }
+.audit-row__mic { color:var(--saffron,#b85c2c); }
+.audit-detail { margin:10px 0 16px; }
+.audit-detail__card { border:1px solid var(--line,#e6dccf); border-radius:18px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px; }
+.audit-detail__card p { margin:0; display:flex; gap:10px; justify-content:space-between; align-items:flex-start; }
+.audit-detail__card strong { display:inline-flex; gap:6px; align-items:center; color:var(--muted,#6d655c); font-size:13px; }
+.audit-detail__hash code { font-size:11px; word-break:break-all; color:var(--muted,#6d655c); }
+.audit-detail__transcript span { font-style:italic; }
+.audit-links { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+.audit-link { border:1px dashed var(--line,#e6dccf); background:transparent; color:var(--ink,#2a2118); border-radius:12px; padding:10px 12px; font:inherit; display:flex; gap:8px; align-items:center; text-align:left; }
+.audit-link--orig { margin-top:10px; width:100%; }
+
+.history-row__main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.history-row__transcript { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px; }
+.history-row__link { border:0; background:none; padding:0; color:var(--saffron,#b85c2c); font:inherit; font-size:12px; text-align:left; text-decoration:underline; cursor:pointer; }
+.history-row__dot--correction { background:#5b6fd6; }
+.history-row__dot--undo { background:#8b6a5a; }
+
+.detail-id__actions { display:flex; gap:6px; align-items:center; }
+.alias-row { display:flex; gap:8px; align-items:center; }
+.alias-row .plain-input { flex:1; }
+.alias-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.merge-box { margin-top:18px; padding-top:16px; border-top:1px solid var(--line,#e6dccf); display:flex; flex-direction:column; gap:10px; }
+.merge-box h3 { margin:0; font-size:16px; }

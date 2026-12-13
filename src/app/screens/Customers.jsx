@@ -12,6 +12,15 @@ import Button from '../components/Button.jsx';
 import { navigate } from '../lib/router.js';
 
 const MONEY = new Set(['credit', 'payment', 'writeoff']);
+const FILTERS = ['all', 'd0_7', 'd8_30', 'd30p', 'clear'];
+
+function statusFor(customer) {
+  if (customer.balance < 0) return 'advance';
+  if (customer.balance === 0) return 'clear';
+  if (customer.ageDays >= 30) return 'overdue';
+  if (customer.ageDays >= 8) return 'due8';
+  return 'due';
+}
 
 function AddCustomerSheet({ lang, onClose }) {
   const { addCustomer, notify } = useApp();
@@ -72,8 +81,8 @@ function AddCustomerSheet({ lang, onClose }) {
 }
 
 function CustomerRow({ customer, lang }) {
-  const overdue = customer.balance > 0 && customer.ageDays >= 30;
-  const status = customer.balance > 0
+  const status = statusFor(customer);
+  const amountLabel = customer.balance > 0
     ? `${rupees(customer.balance)} ${t(lang, 'customers.balance')}`
     : customer.balance < 0
       ? `${t(lang, 'customers.advance')} ${rupees(-customer.balance)}`
@@ -81,6 +90,7 @@ function CustomerRow({ customer, lang }) {
 
   return (
     <a className="customer-row" href={`#/customers/${encodeURIComponent(customer.id)}`} onClick={() => feedback.tap()}>
+      <span className={`status-dot status-dot--${status}`} aria-label={t(lang, `status.${status}`)} title={t(lang, `status.${status}`)} />
       <Avatar name={customer.name} size={46} />
       <div className="customer-row__main">
         <strong>{customer.name}</strong>
@@ -90,17 +100,107 @@ function CustomerRow({ customer, lang }) {
             : t(lang, 'customers.noEntries')}
         </span>
       </div>
-      <div className={`customer-row__amount${overdue ? ' is-overdue' : ''}`}>
-        <span className="num">{status}</span>
-        {overdue ? <span className="tiny overdue-tag">{t(lang, 'customers.overdueDays', { days: customer.ageDays })}</span> : null}
+      <div className={`customer-row__amount${status === 'overdue' ? ' is-overdue' : ''}`}>
+        <span className="num">{amountLabel}</span>
+        {status === 'overdue' ? <span className="tiny overdue-tag">{t(lang, 'customers.overdueDays', { days: customer.ageDays })}</span> : null}
       </div>
       <ChevronRight size={18} className="customer-row__chevron" aria-hidden="true" />
     </a>
   );
 }
 
+function EditCustomerSheet({ lang, customer, customers, onClose }) {
+  const { updateCustomer, mergeCustomers, notify } = useApp();
+  const [name, setName] = useState(customer.name || '');
+  const [phone, setPhone] = useState(customer.phone || '');
+  const [aliasInput, setAliasInput] = useState('');
+  const [aliases, setAliases] = useState((customer.aliases || []).filter((a) => a !== customer.name?.toLowerCase?.()));
+  const [mergeTarget, setMergeTarget] = useState('');
+  const [error, setError] = useState('');
+
+  const addAlias = () => {
+    const a = aliasInput.trim().slice(0, 60);
+    if (!a) return;
+    if (!aliases.includes(a)) setAliases([...aliases, a]);
+    setAliasInput('');
+  };
+
+  const save = (e) => {
+    e.preventDefault();
+    try {
+      updateCustomer(customer.id, { name: name.trim(), phone: phone.trim() || null, aliases });
+      feedback.success();
+      notify(t(lang, 'customers.saved'), 'ok');
+      onClose(true);
+    } catch {
+      setError(t(lang, 'confirm.invalidCustomer'));
+      feedback.error();
+    }
+  };
+
+  const doMerge = () => {
+    if (!mergeTarget) return;
+    const target = customers.find((c) => c.id === mergeTarget);
+    if (!target) return;
+    if (!window.confirm(t(lang, 'customers.mergeConfirm', { from: customer.name, to: target.name }))) return;
+    try {
+      mergeCustomers({ fromId: customer.id, intoId: mergeTarget, reason: `Merged ${customer.name} into ${target.name}` });
+      feedback.success();
+      notify(t(lang, 'customers.merged'), 'ok');
+      onClose(true);
+      navigate(`/customers/${encodeURIComponent(mergeTarget)}`);
+    } catch (err) {
+      setError(err?.message || t(lang, 'confirm.invalidCustomer'));
+      feedback.error();
+    }
+  };
+
+  return (
+    <Sheet onClose={() => onClose(false)} labelledBy="edit-customer-title">
+      <div className="sheet__head">
+        <h2 id="edit-customer-title">{t(lang, 'customers.editTitle')}</h2>
+        <button type="button" className="icon-btn" onClick={() => onClose(false)} aria-label={t(lang, 'common.close')}><X size={22} /></button>
+      </div>
+      <form onSubmit={save} className="form-stack">
+        <label className="field-label" htmlFor="edit-customer-name">{t(lang, 'customers.namePlaceholder')}</label>
+        <input id="edit-customer-name" className="plain-input" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} autoComplete="off" />
+        <label className="field-label" htmlFor="edit-customer-phone">{t(lang, 'customers.phonePlaceholder')}</label>
+        <input id="edit-customer-phone" className="plain-input" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 16))} inputMode="tel" autoComplete="tel" />
+
+        <label className="field-label" htmlFor="edit-customer-alias">{t(lang, 'customers.aliases')}</label>
+        <div className="alias-row">
+          <input id="edit-customer-alias" className="plain-input" value={aliasInput} onChange={(e) => setAliasInput(e.target.value)} placeholder={t(lang, 'customers.aliasPlaceholder')} autoComplete="off" />
+          <button type="button" className="btn btn--secondary btn--sm" onClick={addAlias}>{t(lang, 'customers.addAlias')}</button>
+        </div>
+        {aliases.length ? (
+          <div className="alias-chips">
+            {aliases.map((a) => (
+              <span key={a} className="chip chip--static">{a}<button type="button" className="chip__x" onClick={() => setAliases(aliases.filter((x) => x !== a))} aria-label={t(lang, 'common.close')}>×</button></span>
+            ))}
+          </div>
+        ) : null}
+
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        <Button type="submit" variant="primary" size="lg" full icon={NotebookPen}>{t(lang, 'customers.save')}</Button>
+      </form>
+
+      <div className="merge-box">
+        <h3>{t(lang, 'customers.mergeTitle')}</h3>
+        <p className="small muted">{t(lang, 'customers.mergeHint')}</p>
+        <label className="field-label" htmlFor="merge-target">{t(lang, 'customers.mergeInto')}</label>
+        <select id="merge-target" className="plain-input" value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)}>
+          <option value="">{t(lang, 'customers.mergePick')}</option>
+          {customers.filter((c) => c.id !== customer.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <Button type="button" variant="secondary" full onClick={doMerge} disabled={!mergeTarget}>{t(lang, 'customers.mergeButton')}</Button>
+      </div>
+    </Sheet>
+  );
+}
+
 function CustomerDetail({ customer, lang, onVoice, onManual }) {
-  const { ledger, version, events } = useApp();
+  const { ledger, version, events, customers } = useApp();
+  const [editing, setEditing] = useState(false);
   const view = useMemo(() => {
     try { return ledger.getCustomer(customer.id); } catch { return null; }
   }, [ledger, customer.id, version]);
@@ -109,6 +209,16 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
     () => new Set(events.filter((e) => e.type === 'undo').map((e) => e.data?.targetId).filter(Boolean)),
     [events]
   );
+  const correctionsByTarget = useMemo(() => {
+    const map = new Map();
+    for (const e of events) {
+      if (e.type !== 'correction' || !e.data?.targetId) continue;
+      if (!map.has(e.data.targetId)) map.set(e.data.targetId, []);
+      map.get(e.data.targetId).push(e);
+    }
+    return map;
+  }, [events]);
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
 
   const row = view?.row;
   const overdue = customer.balance > 0 && (row?.ageDays || 0) >= 30;
@@ -117,8 +227,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
   const buckets = [
     ['customers.age0', row?.buckets?.d0_7 || 0],
     ['customers.age8', row?.buckets?.d8_30 || 0],
-    ['customers.age31', row?.buckets?.d31_60 || 0],
-    ['customers.age60', row?.buckets?.d60p || 0]
+    ['customers.age30', (row?.buckets?.d31_60 || 0) + (row?.buckets?.d60p || 0)]
   ];
   const maxBucket = Math.max(1, ...buckets.map(([, value]) => value));
 
@@ -132,13 +241,19 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
           <h1>{customer.name}</h1>
           <p className="small muted">
             {customer.createdAt ? t(lang, 'customers.since', { when: shortDate(customer.createdAt) }) : ''}
+            {customer.aliases?.length ? ` · ${t(lang, 'customers.aliasCount', { count: customer.aliases.length })}` : ''}
           </p>
         </div>
-        {customer.phone ? (
-          <a className="icon-btn" href={`tel:${customer.phone.replace(/\s/g, '')}`} aria-label={t(lang, 'customers.call')}>
-            <Phone size={20} />
-          </a>
-        ) : null}
+        <div className="detail-id__actions">
+          <button type="button" className="icon-btn" onClick={() => { feedback.tap(); setEditing(true); }} aria-label={t(lang, 'customers.editTitle')}>
+            <NotebookPen size={20} />
+          </button>
+          {customer.phone ? (
+            <a className="icon-btn" href={`tel:${customer.phone.replace(/\s/g, '')}`} aria-label={t(lang, 'customers.call')}>
+              <Phone size={20} />
+            </a>
+          ) : null}
+        </div>
       </header>
 
       <section className={`customer-hero${customer.balance > 0 ? ' is-due' : ''}`}>
@@ -158,7 +273,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
           <ArrowUpRight size={19} /> {t(lang, 'customers.recordCredit')}
         </button>
         <button type="button" className="btn btn--secondary" onClick={() => { feedback.tap(); onManual(customer, 'payment'); }}>
-          <ArrowDownLeft size={19} /> {t(lang, 'customers.recordPayment')}
+          <ArrowDownLeft size={19} /> {t(lang, 'customers.manualRepayment')}
         </button>
       </div>
 
@@ -169,7 +284,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
             <div key={key} className="ageing-bar">
               <span className="small muted">{t(lang, key)}</span>
               <span className="ageing-bar__track">
-                <span className={`ageing-bar__fill${key === 'customers.age31' || key === 'customers.age60' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
+                <span className={`ageing-bar__fill${key === 'customers.age30' ? ' is-overdue' : ''}`} style={{ width: `${Math.max(2, (value / maxBucket) * 100)}%` }} />
               </span>
               <span className="small tabular">{rupees(value)}</span>
             </div>
@@ -178,7 +293,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
       </section>
 
       <section className="history">
-        <div className="section-head"><h2>{t(lang, 'home.recent')}</h2></div>
+        <div className="section-head"><h2>{t(lang, 'home.recent')}</h2><button type="button" className="btn btn--ghost btn--sm" onClick={() => { feedback.tap(); navigate('/audit'); }}>{t(lang, 'audit.open')}</button></div>
         {history.length === 0 ? (
           <p className="muted small">{t(lang, 'customers.noEntries')}</p>
         ) : (
@@ -186,17 +301,28 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
             {history.map((event) => {
               const isMoney = MONEY.has(event.type);
               const undone = voided.has(event.id);
+              const corrections = correctionsByTarget.get(event.id) || [];
+              const target = event.data?.targetId ? byId.get(event.data.targetId) : null;
               const label = event.type === 'credit' ? t(lang, 'home.entryCredit')
                 : event.type === 'payment' ? t(lang, 'home.entryPayment')
                   : event.type === 'writeoff' ? t(lang, 'home.entryWriteoff')
-                    : event.type === 'correction' ? t(lang, 'confirm.change')
-                      : t(lang, 'common.undo');
+                    : event.type === 'correction' ? t(lang, 'audit.correction')
+                      : event.type === 'undo' ? t(lang, 'common.undo')
+                        : event.type;
               return (
                 <li key={event.id} className={`history-row${undone ? ' is-undone' : ''}`}>
                   <span className={`history-row__dot history-row__dot--${event.type}`} aria-hidden="true" />
-                  <div>
+                  <div className="history-row__main">
                     <strong>{label}</strong>
-                    <span className="small muted">{dayLabel(event.at, lang, t)}</span>
+                    <span className="small muted">{dayLabel(event.at, lang, t)}{event.data?.source === 'voice' ? ' · 🎙' : ''}</span>
+                    {event.data?.transcript ? <span className="tiny muted history-row__transcript">“{event.data.transcript}”</span> : null}
+                    {event.data?.reason ? <span className="tiny muted">{event.data.reason}</span> : null}
+                    {target ? <button type="button" className="history-row__link" onClick={() => navigate(`/audit/${encodeURIComponent(target.id)}`)}>{t(lang, 'audit.originalEvent')} · #{target.seq}</button> : null}
+                    {corrections.map((c) => (
+                      <button key={c.id} type="button" className="history-row__link" onClick={() => navigate(`/audit/${encodeURIComponent(c.id)}`)}>
+                        {t(lang, 'audit.correction')} · #{c.seq}
+                      </button>
+                    ))}
                   </div>
                   {isMoney ? <span className="num">{event.type === 'credit' ? '+' : '−'}{rupees(event.data?.amount)}</span> : <span className="small muted">—</span>}
                 </li>
@@ -209,6 +335,8 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
       <button type="button" className="btn btn--ghost btn--full detail-voice" onClick={() => { feedback.mic(); onVoice(); }}>
         <Mic size={19} /> {t(lang, 'home.micHint')}
       </button>
+
+      {editing ? <EditCustomerSheet lang={lang} customer={customer} customers={customers} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
@@ -216,18 +344,24 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
 export default function Customers({ param, lang, onVoice, onManual }) {
   const { customers } = useApp();
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   const [adding, setAdding] = useState(false);
   const selected = param ? customers.find((c) => c.id === param) : null;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter((c) =>
+    let list = customers;
+    if (filter === 'd0_7') list = list.filter((c) => c.balance > 0 && c.ageDays <= 7);
+    else if (filter === 'd8_30') list = list.filter((c) => c.balance > 0 && c.ageDays >= 8 && c.ageDays <= 30);
+    else if (filter === 'd30p') list = list.filter((c) => c.balance > 0 && c.ageDays >= 30);
+    else if (filter === 'clear') list = list.filter((c) => c.balance <= 0);
+    if (!q) return list;
+    return list.filter((c) =>
       c.name.toLowerCase().includes(q) ||
       (c.phone || '').includes(q) ||
       (c.aliases || []).some((a) => a.toLowerCase().includes(q))
     );
-  }, [customers, query]);
+  }, [customers, query, filter]);
 
   if (param) {
     if (!selected) {
@@ -272,6 +406,21 @@ export default function Customers({ param, lang, onVoice, onManual }) {
             <X size={17} />
           </button>
         ) : null}
+      </div>
+
+      <div className="filter-chips" role="tablist" aria-label={t(lang, 'customers.filters')}>
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="tab"
+            aria-selected={filter === f}
+            className={`chip${filter === f ? ' is-active' : ''}`}
+            onClick={() => { feedback.tap(); setFilter(f); }}
+          >
+            {t(lang, `customers.filter.${f}`)}
+          </button>
+        ))}
       </div>
 
       {filtered.length === 0 ? (
