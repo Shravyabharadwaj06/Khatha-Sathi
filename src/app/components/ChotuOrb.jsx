@@ -11,7 +11,7 @@ import {
   chotuHealth,
   chotuTranscribe,
   chotuVerifyVoice,
-  ledgerSnapshot
+  ledgerSnapshot, publishVoiceActive
 } from '../lib/chotu.js';
 
 const SESSION_KEY = 'ks-chotu-session-v1';
@@ -44,6 +44,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
   const lang = settings.language;
   const enabled = Boolean(settings.chotuEnabled);
   const wakeOn = Boolean(settings.chotuEnabled && settings.chotuWakeEnabled);
+  const [wakeListening, setWakeListening] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [log, setLog] = useState([]);
@@ -221,6 +222,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       recorderRef.current = recorder;
       recorder.ondataavailable = (event) => { if (event.data?.size) chunksRef.current.push(event.data); };
       recorder.onstop = async () => {
+        publishVoiceActive(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' });
         recorderRef.current = null;
         chunksRef.current = [];
@@ -249,6 +251,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
         }
       };
       recorder.start();
+      publishVoiceActive(true);
       setRecording(true);
       feedback.mic();
     } catch (error) {
@@ -262,6 +265,12 @@ export default function ChotuOrb({ onUseAppVoice }) {
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   };
+
+  useEffect(() => {
+    const onListening = (event) => setWakeListening(Boolean(event.detail?.active));
+    window.addEventListener('khatha:chotu-listening', onListening);
+    return () => window.removeEventListener('khatha:chotu-listening', onListening);
+  }, []);
 
   // "Hey Chotu" → open right here and start listening. No navigation.
   useEffect(() => {
@@ -402,7 +411,11 @@ export default function ChotuOrb({ onUseAppVoice }) {
       ) : null}
 
       <div className="chotu-orb-wrap">
-        {wakeOn && !open ? <span className="chotu-orb__hint" aria-hidden="true">“Hey Chotu”</span> : null}
+        {wakeOn && !open ? (
+          <span className="chotu-orb__hint" aria-hidden="true">
+            {wakeListening ? t(lang, 'chotu.listeningForYou') : '“Hey Chotu”'}
+          </span>
+        ) : null}
         <button
           type="button"
           className={`chotu-orb${recording ? ' is-recording' : ''}`}

@@ -38,6 +38,22 @@ test('preview: routes exist and dummy data never enters the ledger', () => {
   assert.doesNotMatch(read('src/ledger/api.js'), /previewData/);
 });
 
+test('takeover: Hey Chotu opens the full-screen takeover on every screen, single recogniser', () => {
+  const takeover = read('src/app/components/ChotuTakeover.jsx');
+  assert.match(takeover, /khatha:chotu-wake/);
+  assert.match(takeover, /khatha:chotu-takeover-closed/);
+  assert.match(takeover, /publishVoiceActive\(true\)/);
+  // Wake works on the Chotu screen too (no route exclusion) and never navigates.
+  const wake = read('src/app/components/ChotuWake.jsx');
+  assert.doesNotMatch(wake, /route\.name !== 'chotu'/);
+  assert.doesNotMatch(wake, /navigate\(/);
+  assert.match(wake, /khatha:chotu-listening/);
+  // Edge blink is capped and reduced-motion gets a steady glow instead.
+  const css = read('src/app/styles.css');
+  assert.match(css, /chotu-edge-blink 300ms ease-in-out 2/);
+  assert.match(css, /prefers-reduced-motion[^{]*\{[^}]*chotu-takeover__edges/s);
+});
+
 test('settings: LLM relay URL default is empty (offline parser only)', async () => {
   const { DEFAULT_SETTINGS } = await import('../src/app/lib/settings.js');
   assert.equal(DEFAULT_SETTINGS.llmRelayUrl, '');

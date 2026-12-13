@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { useRoute } from '../lib/router.js';
 import { t } from '../lib/i18n.js';
 import { createWakePhraseListener, createLocalWakeWordListener } from '../lib/wake.js';
 import { chotuWakeDetect } from '../lib/chotu.js';
 
-/** App-wide "Hey Chotu" listener. On by default (Settings can turn it off);
- *  wakes the floating orb in place — never navigates. */
+/**
+ * App-wide "Hey Chotu" listener. On by default (Settings can turn it off).
+ * Works on every screen including Chotu's own — it only pauses while another
+ * voice flow holds the mic (voiceActive), then resumes. On wake it fires
+ * the takeover in place; it never navigates.
+ */
 export default function ChotuWake() {
   const { settings, notify } = useApp();
-  const route = useRoute();
   const warnedRef = useRef(false);
   const listenerRef = useRef(null);
   const [voiceActive, setVoiceActive] = useState(Boolean(typeof window !== 'undefined' && window.__ksVoiceActive));
   const enabled = Boolean(settings.chotuEnabled && settings.chotuWakeEnabled)
-    && route.name !== 'chotu'
     && !voiceActive;
 
   useEffect(() => {
@@ -29,8 +30,8 @@ export default function ChotuWake() {
     const onWake = () => {
       try { window.sessionStorage.setItem('ks-chotu-wake', '1'); } catch { /* private mode */ }
       notify(t(settings.language, 'chotu.wakeHeard'), 'ok');
-      // Wake in place: the floating Chotu orb listens for this and opens its
-      // panel on the current page — no navigation to a separate Chotu page.
+      // Wake in place: the takeover listens for this and opens over the
+      // current page — no navigation to a separate Chotu page.
       window.dispatchEvent(new CustomEvent('khatha:chotu-wake'));
     };
     const onError = (error) => {
@@ -40,9 +41,16 @@ export default function ChotuWake() {
         notify(t(settings.language, 'chotu.micBlocked'), 'error');
       }
     };
+    const onStatus = (status) => {
+      try {
+        window.dispatchEvent(new CustomEvent('khatha:chotu-listening', {
+          detail: { active: status === 'listening', status }
+        }));
+      } catch { /* ignore */ }
+    };
     const listener = localMode
-      ? createLocalWakeWordListener({ settings, detect: chotuWakeDetect, onWake, onError })
-      : createWakePhraseListener({ language: settings.language, onWake, onError });
+      ? createLocalWakeWordListener({ settings, detect: chotuWakeDetect, onWake, onError, onStatus })
+      : createWakePhraseListener({ language: settings.language, onWake, onError, onStatus });
     listenerRef.current = listener;
     listener.start();
     return () => {
@@ -50,6 +58,14 @@ export default function ChotuWake() {
       if (listenerRef.current === listener) listenerRef.current = null;
     };
   }, [enabled, settings.language, settings.chotuWakeEnabled, settings.chotuWakeMode, settings.chotuEnabled, notify]);
+
+  // Resume after a takeover/command finishes (its recogniser stopped at wake).
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const resume = () => listenerRef.current?.start();
+    window.addEventListener('khatha:chotu-takeover-closed', resume);
+    return () => window.removeEventListener('khatha:chotu-takeover-closed', resume);
+  }, [enabled]);
 
   // A first start can be blocked before mic permission exists (no user gesture
   // yet). The first tap/keypress anywhere re-arms the same listener.
