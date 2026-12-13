@@ -337,6 +337,19 @@ export default function Settings({ lang }) {
             </div>
             <div className="setting-row">
               <div className="setting-row__text">
+                <strong>{t(lang, 'settings.chotuWakeMode')}</strong>
+                <span className="small muted">{t(lang, settings.chotuWakeMode === 'local' ? 'settings.chotuWakeModeLocalHint' : 'settings.chotuWakeModeBrowserHint')}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn--sm btn--secondary"
+                onClick={() => { feedback.tap(); updateSettings({ chotuWakeMode: settings.chotuWakeMode === 'local' ? 'browser' : 'local' }); }}
+              >
+                {t(lang, settings.chotuWakeMode === 'local' ? 'settings.chotuWakeModeLocal' : 'settings.chotuWakeModeBrowser')}
+              </button>
+            </div>
+            <div className="setting-row">
+              <div className="setting-row__text">
                 <strong>{t(lang, 'settings.chotuVoiceLock')}</strong>
                 <span className="small muted">{t(lang, 'settings.chotuVoiceHint')}</span>
               </div>

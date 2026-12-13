@@ -33,7 +33,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // Phase 12 — optional local Chotu companion (never a cloud endpoint by default)
   chotuEnabled: false,
   chotuEndpoint: 'http://127.0.0.1:8790',
-  chotuWakeEnabled: false,          // browser wake-phrase listener for “Hey Chotu”
+  chotuWakeEnabled: false,          // wake listener for “Hey Chotu”
+  chotuWakeMode: 'browser',         // 'browser' (Web Speech) | 'local' (offline model on the Chotu service)
   chotuVoiceLock: false             // verify the owner’s voice before commands
 });
 
