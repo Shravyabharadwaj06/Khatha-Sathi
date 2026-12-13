@@ -14,6 +14,10 @@ npm start          # http://localhost:3000
 No API key is required. Without a Gnani relay the app uses browser Web Speech STT/TTS and typed
 fallback. Demo data: `http://localhost:3000/?demo=1`.
 
+Public front page: `landing.html` (built to `dist/landing.html`, served in dev at
+`/landing.html`) — the Chotu.ai landing design; every feature card deep-links into the app screen
+that implements it.
+
 ## Project docs (start here)
 
 Phase 1 is planned on paper before more UI: **[docs/](docs/README.md)**
