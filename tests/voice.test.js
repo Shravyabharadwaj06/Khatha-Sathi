@@ -7,7 +7,8 @@ import { gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackF
 import { findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets } from '../src/app/lib/voice/targets.js';
 import { parseGnaniMessage, hotwordPayload, takeFrames, padFrame, COMMIT_SETTLE_MS } from '../src/app/lib/voice/gnani.js';
 import { createRecognizer, createRecognizerWithFallback } from '../src/app/lib/speech.js';
-import { putCachedPhrase, getCachedPhrase, speechCacheSize, clearSpeechCache } from '../src/app/lib/voice/tts.js';
+import { putCachedPhrase, getCachedPhrase, speechCacheSize, clearSpeechCache, unlockAudio, playAudioBlob } from '../src/app/lib/voice/tts.js';
+import { readFileSync } from 'node:fs';
 import { wordErrorRate, entryCorrect, summarize } from '../scripts/noise-lib.mjs';
 
 const draft = (over = {}) => ({
@@ -291,6 +292,26 @@ test('fallback: uncreatable primary goes straight to the fallback', () => {
   });
   rec.start();
   assert.equal(browserStarts, 1);
+});
+
+test('spoken replies: audio unlock/playback degrade safely without a browser', async () => {
+  assert.equal(unlockAudio(), false);
+  assert.deepEqual(await playAudioBlob(new Blob(['x'])), { ok: false, ended: false });
+  assert.deepEqual(await playAudioBlob(null), { ok: false, ended: false });
+});
+
+test('spoken replies: every Chotu surface speaks its greeting and its replies', () => {
+  const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  // Orb panel previously pushed text-only messages and never spoke at all.
+  const orb = read('src/app/components/ChotuOrb.jsx');
+  assert.match(orb, /speakText\(result\.speak_text \|\| result\.reply/);
+  assert.match(orb, /speakText\(t\(lang, 'chotu\.greeting'\), lang\)/);
+  assert.match(orb, /unlockAudio\(\); \/\/ inside the tap gesture/);
+  // Chotu screen speaks the greeting once the service answers.
+  const screen = read('src/app/screens/Chotu.jsx');
+  assert.match(screen, /speakReply\(t\(lang, 'chotu\.greeting'\)\)/);
+  // Main voice flow unlocks audio inside the mic tap so read-backs can play.
+  assert.match(read('src/app/App.jsx'), /unlockAudio\(\); \/\/ inside the tap gesture/);
 });
 
 test('browser recognizer: interim-only result is salvaged on end, not heard-nothing', () => {
