@@ -310,6 +310,11 @@ test('spoken replies: every Chotu surface speaks its greeting and its replies', 
   // Chotu screen speaks the greeting once the service answers.
   const screen = read('src/app/screens/Chotu.jsx');
   assert.match(screen, /speakReply\(t\(lang, 'chotu\.greeting'\)\)/);
+  // Entries auto-save after the spoken question unless cancelled
+  // (single utterance must be enough to update the khata table).
+  assert.match(screen, /scheduleAutoCommit\(entries, payload\.session_id\)/);
+  assert.match(orb, /scheduleAutoCommit\(entries, payload\.session_id\)/);
+  assert.match(orb, /onClick=\{cancelPending\}/);
   // Main voice flow unlocks audio inside the mic tap so read-backs can play.
   assert.match(read('src/app/App.jsx'), /unlockAudio\(\); \/\/ inside the tap gesture/);
 });

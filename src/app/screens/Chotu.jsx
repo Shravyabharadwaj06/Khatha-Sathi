@@ -157,6 +157,39 @@ export default function Chotu({ lang }) {
     }
   }, [settings, lang]);
 
+  // Auto-save window: after Chotu asks "should I record?", the entry saves
+  // itself unless the user cancels (button, or saying "cancel"). This mirrors
+  // the main voice read-back window and is what makes a single spoken
+  // instruction update the khata table without a second manual step.
+  const pendingTimerRef = useRef(null);
+  const pendingKeyRef = useRef('');
+  const busyRef = useRef(false);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => () => { if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current); }, []);
+
+  const clearAutoCommit = useCallback(() => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+    pendingKeyRef.current = '';
+  }, []);
+
+  const scheduleAutoCommit = useCallback((entries, activeSession) => {
+    clearAutoCommit();
+    const key = entries.map((e) => `${e.customer_name}|${e.kind}|${e.amount}`).join(',');
+    pendingKeyRef.current = key;
+    const attempt = (retries = 0) => {
+      pendingTimerRef.current = setTimeout(() => {
+        if (pendingKeyRef.current !== key) return; // cancelled or superseded
+        if (busyRef.current && retries < 3) { attempt(retries + 1); return; }
+        pendingTimerRef.current = null;
+        commitEntries(entries, { activeSession, auto: true }).catch(() => {});
+      }, retries === 0 ? 8000 : 2000);
+    };
+    attempt(0);
+  }, [clearAutoCommit]);
+
   // Greet out loud once the service answers (the header text alone is silent).
   const greetedRef = useRef(false);
   useEffect(() => {
@@ -188,6 +221,7 @@ export default function Chotu({ lang }) {
     if (prepared.some((entry) => !entry.name || !Number.isInteger(entry.amount) || entry.amount <= 0)) {
       throw new Error(t(lang, 'chotu.invalidEntries'));
     }
+    clearAutoCommit();
 
     setBusy(true);
     const appended = [];
@@ -258,6 +292,9 @@ export default function Chotu({ lang }) {
         await commitEntries(entries, { activeSession: payload.session_id, auto: true });
       } else if (result.speak_text || result.reply) {
         speakReply(result.speak_text || result.reply);
+        // Save automatically after the spoken question unless cancelled.
+        if (entries.length) scheduleAutoCommit(entries, payload.session_id);
+        else clearAutoCommit();
       }
       setHealth({ state: 'ok', data: health.data });
     } catch (error) {
@@ -423,6 +460,7 @@ export default function Chotu({ lang }) {
 
   const cancelPending = async () => {
     if (busy) return;
+    clearAutoCommit();
     setPending(null);
     setBusy(true);
     try {
