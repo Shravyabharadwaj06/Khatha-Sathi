@@ -22,6 +22,7 @@ import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
 import DisputesInbox from './screens/DisputesInbox.jsx';
+import Notifications from './screens/Notifications.jsx';
 import SettingsScreen from './screens/Settings.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
@@ -1028,6 +1029,7 @@ export default function App() {
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
         {route.name === 'disputes' ? <DisputesInbox lang={lang} /> : null}
+        {route.name === 'notifications' ? <Notifications lang={lang} /> : null}
         {route.name === 'statement' ? <Statement param={route.param} lang={lang} /> : null}
         {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
         {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}

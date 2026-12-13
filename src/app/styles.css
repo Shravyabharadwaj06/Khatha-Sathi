@@ -2495,3 +2495,14 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .storage-banner .text-btn { color:var(--saffron-700); white-space:nowrap; }
 @media (max-width: 480px) { .install-card { align-items:flex-start; } .install-card .btn { align-self:stretch; } .backup-nudge { align-items:flex-start; flex-direction:column; } .storage-banner { align-items:flex-start; flex-direction:column; } }
 @media print { .install-card, .backup-nudge, .storage-banner { display:none !important; } }
+
+/* Phase 4 — notification centre */
+.notifications .notification-row { justify-content:flex-start; gap:var(--space-2); text-align:left; }
+.safety-list { display:flex; flex-direction:column; gap:6px; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-sunk); }
+.safety-row { display:flex; align-items:center; gap:8px; color:var(--green-700); }
+.safety-row.is-blocked { color:var(--red-700); }
+.timeline-steps { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
+.timeline-step { font-size:11px; padding:2px 8px; border-radius:var(--radius-pill); border:1px solid var(--line); color:var(--ink-faint); background:var(--surface); }
+.timeline-step.is-done { color:var(--green-700); border-color:var(--green-700); }
+.timeline-step.is-current { color:var(--saffron-700); border-color:var(--saffron-500); font-weight:700; }
+.timeline-step.is-failed { color:#fff; background:var(--red-700); border-color:var(--red-700); }

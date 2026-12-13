@@ -20,6 +20,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   receiptsEnabled: false,          // owner opt-in to receipts after a credit
   receiptChannel: 'whatsapp',       // 'whatsapp' | 'sms'
   receiptOptOut: [],                // customerIds that opted out of receipts
+  whatsappAutoSendEnabled: false,   // Phase 4: automated provider queue (off by default)
+  stopSuppressedCustomerIds: [],    // customers who replied STOP (hard suppression)
   staffMode: false,                // staff entries tagged with staffName
   staffName: '',                    // who the shop records as "added by"
   approvalThreshold: 500,           // entries above this need owner approval when staff mode is on

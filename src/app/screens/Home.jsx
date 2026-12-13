@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Mic, Undo2, ChevronRight, ShieldCheck, ShieldAlert, AlertTriangle, ArrowUpRight, ArrowDownLeft, NotebookPen
+  Mic, Undo2, ChevronRight, ShieldCheck, ShieldAlert, AlertTriangle, ArrowUpRight, ArrowDownLeft, NotebookPen, Bell
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -59,6 +59,9 @@ export default function Home({ lang, onVoice, onManual }) {
         </div>
         <div className="top-actions">
           <LanguageToggle value={lang} onChange={setLanguage} />
+          <button type="button" className="icon-btn" onClick={() => { feedback.tap(); navigate('/notifications'); }} aria-label={t(lang, 'notifications.title')}>
+            <Bell size={21} />
+          </button>
           <button type="button" className="icon-btn" onClick={lockNow} aria-label={t(lang, 'reports.lock')}>
             <ShieldCheck size={21} />
           </button>
