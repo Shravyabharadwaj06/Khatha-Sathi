@@ -12,6 +12,12 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.chotu-home-card:active { transform: scale(0.99); background: var(--surface-sunk); }
+@media (hover: hover) {
+  .chotu-home-card:hover { background: var(--surface-sunk); }
 }
 .chotu-home-card__icon {
   display: grid;
