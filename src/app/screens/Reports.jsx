@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import {
-  Download, FileJson, ShieldCheck, ShieldAlert, Lock, RotateCcw, Type, FlaskConical, ChevronRight, Volume2, HandCoins
+  Download, FileJson, ShieldCheck, ShieldAlert, Lock, RotateCcw, Type, FlaskConical, ChevronRight, Volume2, HandCoins, Camera, Package
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -157,6 +157,14 @@ export default function Reports({ lang }) {
         <button type="button" className="report-action" onClick={() => { feedback.tap(); navigate('/customers'); }}>
           <HandCoins size={21} />
           <span>{t(lang, 'reports.manualRepayment')}</span>
+        </button>
+        <button type="button" className="report-action" onClick={() => { feedback.tap(); navigate('/bahi'); }}>
+          <Camera size={21} />
+          <span>{t(lang, 'bahi.title')}</span>
+        </button>
+        <button type="button" className="report-action" onClick={() => { feedback.tap(); navigate('/khata'); }}>
+          <Package size={21} />
+          <span>{t(lang, 'khata.title')}</span>
         </button>
       </section>
 

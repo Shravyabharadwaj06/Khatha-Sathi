@@ -41,28 +41,6 @@ import { parsePromiseCommand } from './lib/collections.js';
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
 
-function draftFromPayload(payload, customers) {
-  const existing = payload.customerId ? customers.find((c) => c.id === payload.customerId) : null;
-  return {
-    type: payload.type,
-    hasIntent: true,
-    unsupported: false,
-    customer: existing
-      ? { id: existing.id, name: existing.name, isNew: false }
-      : payload.newCustomerName
-        ? { id: null, name: payload.newCustomerName, isNew: true }
-        : null,
-    isNewCustomer: Boolean(!existing && payload.newCustomerName),
-    amount: payload.amount,
-    amountOptions: [],
-    note: payload.note || null,
-    needs: [],
-    confidence: 1,
-    transcript: payload.transcript || '',
-    items: Array.isArray(payload.items) ? payload.items : []
-  };
-}
-
 export default function App() {
   const app = useApp();
   const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning } = app;

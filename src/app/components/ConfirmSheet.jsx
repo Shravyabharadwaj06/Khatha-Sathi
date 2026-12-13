@@ -267,17 +267,6 @@ export default function ConfirmSheet({ draft, lang, customers, onClose, onConfir
         )}
       </div>
 
-      {Array.isArray(draft?.items) && draft.items.length ? (
-        <div className="confirm-section confirm-section--items">
-          <span className="field-label">{t(lang, 'confirm.items')}</span>
-          <ul className="confirm-items">
-            {draft.items.slice(0, 20).map((item, i) => (
-              <li key={i} className="confirm-items__row">{item}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
       <div className="confirm-section">
         <span className="field-label">{t(lang, 'confirm.items')}</span>
         {items.length ? (
