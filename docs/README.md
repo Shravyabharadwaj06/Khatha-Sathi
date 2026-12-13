@@ -20,6 +20,7 @@ answers *what we are building, for whom, and how we will judge it*.
 | [17-chotu-local.md](17-chotu-local.md) | Optional local Chotu assistant, Gnani speech, ECAPA voice lock and “Hey Chotu”. |
 | [18-credit-intelligence.md](18-credit-intelligence.md) | Phase 13: reliability score, safe credit check, settlements, forecast, Learn Your Shop — same rules in JS and the Python backend. |
 | [17-phase0-foundation.md](17-phase0-foundation.md) | Phase 0: secret handling, env matrix, service contracts/fakes, frozen data model v1. |
+| [22-field-validation-kit.md](22-field-validation-kit.md) | One-visit runbook + evidence templates for interviews, usability test, and native Kannada review (studies not run yet). |
 
 ## Phase 1 status
 
@@ -27,7 +28,7 @@ Human-only work is tracked as `needs-human` issues on the board. Code/artifact w
 
 | Item | Artifact | Status |
 |---|---|---|
-| Interview 3–5 kirana owners | [02-test-set.md §Field protocol](02-test-set.md#field-protocol) + `interviews/` | **todo (human)** |
+| Interview 3–5 kirana owners | [02-test-set.md §Field protocol](02-test-set.md#field-protocol) + `interviews/` + [22-field-validation-kit.md](22-field-validation-kit.md) | **todo (human)** — kit ready, studies not run |
 | Acceptance spec | [01-spec.md](01-spec.md) | done |
 | 60-utterance test set scaffold | [`testset/`](../testset) | scaffold done, **recordings todo (human)** |
 | Feature tiers + cut order | [03-feature-tiers.md](03-feature-tiers.md) | done |
@@ -50,8 +51,8 @@ Human-only work is tracked as `needs-human` issues on the board. Code/artifact w
 | Voice persona, sound cues | [08 §5](08-design-system.md#5-voice-persona) | done |
 | Large-font / low-literacy mode | [08 §6](08-design-system.md#6-large-font--low-literacy-mode), `Aa+` in the prototype | done |
 | Clickable core flow | [`design/prototype.html`](../design/prototype.html) | done |
-| Test with 3 non-technical people | [09-usability-test.md](09-usability-test.md) | **todo (human)** |
-| Kannada copy review of the persona lines | 08 §5 | **todo (human, native speaker)** |
+| Test with 3 non-technical people | [09-usability-test.md](09-usability-test.md) + [09-usability-results.md](09-usability-results.md) | **todo (human)** — template ready, not run |
+| Kannada copy review of the persona lines | 08 §5 + [kannada-review-results.md](kannada-review-results.md) | **todo (human, native speaker)** — packet ready, not run |
 
 ⚠ The dark theme in `src/theme.css` is superseded by these tokens. Migration happens per screen in
 Phase 3; the prototype is the reference, not `src/`.
