@@ -856,7 +856,8 @@ export default function App() {
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
       feedback.error();
       speakText(message, language).catch(() => {});
-    } catch {
+    } catch (err) {
+      console.error('[voice-flow] handleVoiceText failed', err);
       if (session !== sessionRef.current) return;
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: t(language, 'voice.error') });
       feedback.error();
