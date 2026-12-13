@@ -356,13 +356,15 @@ export function createLedger({
       return s.disputes.map((d) => ({
         ...d,
         customerId: s.byId.get(d.targetId)?.customerId || null,
-        disputed: s.disputed.has(d.targetId)
+        disputed: s.disputed.has(d.targetId) && !s.resolvedDisputeIds.has(d.eventId)
       }));
     },
     /** Disputes that are still open — no resolve, target not voided, entry not corrected. */
     getOpenDisputes() {
       const s = state();
-      return this.getDisputes().filter((d) => d.disputed);
+      return s.disputes
+        .filter((d) => s.disputed.has(d.targetId) && !s.resolvedDisputeIds.has(d.eventId))
+        .map((d) => ({ ...d, customerId: s.byId.get(d.targetId)?.customerId || null, disputed: true }));
     },
     isDisputed: (eventId) => state().disputed.has(eventId),
 
