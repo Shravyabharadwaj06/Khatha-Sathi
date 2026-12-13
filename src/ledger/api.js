@@ -34,10 +34,15 @@ export function createLedger({
   suppliers = [],
   supplierEvents = [],
   actor = 'owner',
+  extras = {},
   now = () => Date.now()
 } = {}) {
   let log = [...events];
   let supplierLog = [...supplierEvents];
+  // Phase 13 extras: shop credit settings, per-customer limits and settlement
+  // offers. Profile/settings data, not money — persisted with the snapshot,
+  // never part of the hash chain.
+  let extrasState = JSON.parse(JSON.stringify(extras || {}));
   let customerList = customers.map((c) => ({ ...c, aliases: [...(c.aliases || [])] }));
   const subscribers = new Set();
 
@@ -437,7 +442,8 @@ export function createLedger({
         customers: customerList,
         suppliers,
         events: log,
-        supplierEvents: supplierLog
+        supplierEvents: supplierLog,
+        extras: extrasState
       })));
     },
 
@@ -461,6 +467,17 @@ export function createLedger({
         e.prev
       ].map(esc).join(','));
       return [head.join(','), ...rows].join('\n');
+    },
+
+    /** Phase 13 extras (credit config/limits/settlement offers). Settings, not money. */
+    getExtras() {
+      return JSON.parse(JSON.stringify(extrasState));
+    },
+
+    setExtras(patch = {}) {
+      extrasState = { ...extrasState, ...JSON.parse(JSON.stringify(patch || {})) };
+      emit({ kind: 'extras', extras: this.getExtras() });
+      return this.getExtras();
     },
 
     subscribe(fn) {
@@ -516,6 +533,7 @@ export function createLocalLedger({
     suppliers: initial.suppliers,
     events: initial.events,
     supplierEvents: initial.supplierEvents,
+    extras: initial.extras || {},
     actor
   });
 

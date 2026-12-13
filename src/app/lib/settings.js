@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   micGranted: false,
   largeText: false,
   hotWords: [],
+  // Phase 13 — Learn Your Shop: [{ heard, meant, kind, targetId }] transcript fixes,
+  // applied before parsing. Shop preferences, like hotWords.
+  learnedCorrections: [],
   consentLog: [],
   // Phase 9 — trust layer
   receiptsEnabled: false,          // owner opt-in to receipts after a credit
@@ -28,7 +31,17 @@ export const DEFAULT_SETTINGS = Object.freeze({
   speakers: [],                     // [{ id, name, phrase, enrolledAt }] best-effort enrollment
   // Phase 11 — offline-first and data safety
   lastBackupAt: 0,                  // last successful JSON/encrypted JSON export
-  backupReminderDismissedAt: 0      // snoozes the weekly reminder for seven days
+  backupReminderDismissedAt: 0,     // snoozes the weekly reminder for seven days
+  // Phase 12 — optional local Chotu companion (never a cloud endpoint by default)
+  chotuEnabled: true,               // local assistant on by default; turn off in Settings
+  chotuEndpoint: 'http://127.0.0.1:8790',
+  chotuWakeEnabled: true,           // “Hey Chotu” wakes the orb on any page; off in Settings
+  chotuWakeMode: 'browser',         // 'browser' (Web Speech) | 'local' (offline model on the Chotu service)
+  chotuVoiceLock: false,            // verify the owner’s voice before commands
+  // Reminder calls & notifications (voice-call style due reminders)
+  reminderCallsEnabled: true,       // speak a due-reminder call in the app
+  reminderNotifications: false,     // browser notifications need a permission tap in Settings
+  llmRelayUrl: ''                   // optional own LLM relay; empty = deterministic parser only
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';

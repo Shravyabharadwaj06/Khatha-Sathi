@@ -5,6 +5,10 @@ import { loadSettings, saveSettings, resetSettings, isPinSet, verifyPin, hashPin
 import { mergeCustomerRows } from './lib/format.js';
 import { clearLedgerStorage, getLedgerMeta, loadLedgerSnapshot, saveLedgerSnapshot } from './lib/secureStore.js';
 import { storageErrorKey } from './lib/storage.js';
+import {
+  DEFAULT_CREDIT_CONFIG, mergeCreditConfig, settlementFigures, settlementValidUntil,
+  settlementMessage, settlementStatus, SETTLEMENT_TRANSITIONS
+} from './lib/credit.js';
 
 const AppContext = createContext(null);
 
@@ -31,7 +35,8 @@ function makeLedger(initial, settings) {
     customers: seed.customers,
     suppliers: seed.suppliers,
     events: seed.events,
-    supplierEvents: seed.supplierEvents
+    supplierEvents: seed.supplierEvents,
+    extras: seed.extras || {}
   });
   if (settings?.shopName && ledger.shop.name !== settings.shopName) {
     try { ledger.updateShop({ name: settings.shopName, language: settings.language }); } catch { /* keep default */ }
@@ -46,7 +51,8 @@ function buildDemoLedger() {
     customers: seed.customers,
     suppliers: seed.suppliers,
     events: seed.events,
-    supplierEvents: seed.supplierEvents
+    supplierEvents: seed.supplierEvents,
+    extras: seed.extras || {}
   });
 }
 
@@ -74,6 +80,8 @@ export function AppProvider({ children }) {
   const [locked, setLocked] = useState(() => shouldLockOnLaunch(settings, { demo }));
   const [needsPin, setNeedsPin] = useState(() => shouldLockOnLaunch(settings, { demo }));
   const [storageWarning, setStorageWarning] = useState('');
+  const [pendingWrites, setPendingWrites] = useState(0);
+  const [lastSavedAt, setLastSavedAt] = useState(0);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const pinRef = useRef(null); // in-memory only
@@ -82,13 +90,22 @@ export function AppProvider({ children }) {
   const saveQueueRef = useRef(Promise.resolve());
 
   // Serialize writes and report failures instead of silently losing the latest entries.
+  // pendingWrites/lastSavedAt power the offline queue indicator in the app bar.
   const persistSnapshot = useCallback((snapshot, pin = null) => {
+    setPendingWrites((count) => count + 1);
     const write = saveQueueRef.current
       .catch(() => {})
       .then(() => saveLedgerSnapshot(snapshot, { pin }))
+      .then((result) => {
+        setLastSavedAt(Date.now());
+        return result;
+      })
       .catch((error) => {
         setStorageWarning(storageErrorKey(error));
         return null;
+      })
+      .finally(() => {
+        setPendingWrites((count) => Math.max(0, count - 1));
       });
     saveQueueRef.current = write;
     return write;
@@ -304,6 +321,100 @@ export function AppProvider({ children }) {
   const isDisputed = useCallback((eventId) => (ledgerRef.current ? ledgerRef.current.isDisputed(eventId) : false), [version]);
   const getMessages = useCallback(() => (ledgerRef.current ? ledgerRef.current.getMessages() : []), [version]);
 
+  /* ---- Phase 13: credit intelligence settings + settlement offers ----
+   * Stored in ledger extras (inside the encrypted snapshot), not the chain.
+   * Settling an offer writes ordinary payment + writeoff events, exactly
+   * like the Python backend. */
+  const extras = useMemo(() => (ledger ? ledger.getExtras() : {}), [ledger, version]);
+  const creditConfig = useMemo(() => {
+    try { return mergeCreditConfig(extras.creditConfig || {}); } catch { return { ...DEFAULT_CREDIT_CONFIG }; }
+  }, [extras]);
+  const creditLimits = extras.creditLimits || {};
+  const settlements = extras.settlements || [];
+
+  const updateCreditConfig = useCallback((patch) => {
+    const merged = mergeCreditConfig({ ...extras.creditConfig, ...patch });
+    ledgerRef.current?.setExtras({ creditConfig: merged });
+    return merged;
+  }, [extras.creditConfig]);
+
+  const setCustomerCreditLimit = useCallback((customerId, limit) => {
+    const next = { ...(ledgerRef.current?.getExtras().creditLimits || {}) };
+    if (limit == null || limit === '') delete next[customerId];
+    else next[customerId] = Math.round(Number(limit));
+    ledgerRef.current?.setExtras({ creditLimits: next });
+    return next[customerId] ?? null;
+  }, []);
+
+  const customerBalanceOf = useCallback((customerId) => {
+    const rows = ledgerRef.current ? ledgerRef.current.getBalances() : [];
+    const row = rows.find((r) => r.customerId === customerId);
+    return row ? row.balance : 0;
+  }, []);
+
+  const createSettlement = useCallback(({ customerId, settlementAmount, validDays = 0, language }) => {
+    const now = Date.now();
+    const customer = (ledgerRef.current?.getCustomers() || []).find((c) => c.id === customerId);
+    if (!customer) throw new Error('customer not found');
+    const figures = settlementFigures(customerBalanceOf(customerId), settlementAmount);
+    const until = settlementValidUntil(now, validDays);
+    const lang = language || settings.language || 'hi';
+    const offer = {
+      id: `sof_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`,
+      customerId,
+      ...figures,
+      language: lang,
+      messageBody: settlementMessage(customer.name, figures.balance, settlementAmount, now, until, lang),
+      validUntil: until,
+      status: 'draft',
+      createdAt: now,
+      sentAt: null, resolvedAt: null, messageEventId: null, paymentEventId: null, writeoffEventId: null
+    };
+    const next = [offer, ...(ledgerRef.current?.getExtras().settlements || [])];
+    ledgerRef.current?.setExtras({ settlements: next });
+    return offer;
+  }, [customerBalanceOf, settings.language]);
+
+  const settlementAction = useCallback((offerId, action, body) => {
+    const now = Date.now();
+    const list = [...(ledgerRef.current?.getExtras().settlements || [])];
+    const offer = list.find((o) => o.id === offerId);
+    if (!offer) throw new Error('settlement offer not found');
+    const status = settlementStatus(offer, now);
+    if (status === 'expired') throw new Error('this offer has expired; create a new one');
+    if (!SETTLEMENT_TRANSITIONS[action]?.includes(status)) throw new Error(`cannot ${action} an offer that is ${status}`);
+    const patch = {};
+    if (action === 'send') {
+      const text = String(body ?? offer.messageBody).trim();
+      if (!text) throw new Error('message body cannot be empty');
+      const ev = ledgerRef.current.append('message', {
+        customerId: offer.customerId, channel: 'whatsapp', body: text, status: 'sent', source: 'settlement'
+      });
+      Object.assign(patch, { status: 'sent', sentAt: now, messageBody: text, messageEventId: ev.id });
+    } else if (action === 'accept' || action === 'decline') {
+      Object.assign(patch, { status: action === 'accept' ? 'accepted' : 'declined', resolvedAt: now });
+    } else if (action === 'settle') {
+      if (customerBalanceOf(offer.customerId) !== offer.balance) {
+        throw new Error('the customer balance changed since this offer was made; create a new offer');
+      }
+      const pay = ledgerRef.current.append('payment', {
+        customerId: offer.customerId, amount: offer.settlementAmount, note: `Settlement offer ${offer.id}`, source: 'settlement'
+      }, { at: now });
+      const off = ledgerRef.current.append('writeoff', {
+        customerId: offer.customerId, amount: offer.discount, reason: `Settlement discount (offer ${offer.id})`, source: 'settlement'
+      }, { at: now });
+      Object.assign(patch, { status: 'settled', resolvedAt: now, paymentEventId: pay.id, writeoffEventId: off.id });
+    }
+    const updated = { ...offer, ...patch };
+    ledgerRef.current?.setExtras({ settlements: list.map((o) => (o.id === offerId ? updated : o)) });
+    return updated;
+  }, [customerBalanceOf]);
+
+  const getSettlements = useCallback((customerId) => {
+    const all = settlements;
+    return customerId ? all.filter((o) => o.customerId === customerId) : all;
+  }, [settlements]);
+
   /* ---- suppliers (reverse khata) ---- */
   const getSuppliers = useCallback(() => (ledgerRef.current ? ledgerRef.current.getSuppliers() : []), [version]);
   const getSupplierEvents = useCallback(() => (ledgerRef.current ? ledgerRef.current.getSupplierEvents() : []), [version]);
@@ -375,6 +486,8 @@ export function AppProvider({ children }) {
     version,
     locked,
     storageWarning,
+    pendingWrites,
+    lastSavedAt,
     toast,
     notify,
     balances,
@@ -402,6 +515,14 @@ export function AppProvider({ children }) {
     getDisputes,
     isDisputed,
     getMessages,
+    creditConfig,
+    creditLimits,
+    settlements,
+    updateCreditConfig,
+    setCustomerCreditLimit,
+    createSettlement,
+    settlementAction,
+    getSettlements,
     getSuppliers,
     getSupplierEvents,
     appendSupplier,

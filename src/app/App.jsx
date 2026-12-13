@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from './store.jsx';
 import { useRoute, navigate } from './lib/router.js';
 import { t } from './lib/i18n.js';
@@ -24,6 +24,18 @@ import AuditTrail from './screens/AuditTrail.jsx';
 import DisputesInbox from './screens/DisputesInbox.jsx';
 import Notifications from './screens/Notifications.jsx';
 import SettingsScreen from './screens/Settings.jsx';
+import Chotu from './screens/Chotu.jsx';
+import ChotuWake from './components/ChotuWake.jsx';
+import ChotuOrb from './components/ChotuOrb.jsx';
+import ChotuTakeover from './components/ChotuTakeover.jsx';
+import ReminderCall from './components/ReminderCall.jsx';
+import AppRail from './components/AppRail.jsx';
+import ChotuDock from './components/ChotuDock.jsx';
+import MoreSheet from './components/MoreSheet.jsx';
+import { TaxPreview, StockPreview, SignInPreview } from './screens/Previews.jsx';
+import {
+  dueReminders, manualReminder, reminderKey, isSnoozed, saveSnooze, snoozeUntil, showReminderNotification
+} from './lib/reminders.js';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -39,6 +51,7 @@ import Suppliers from './screens/Suppliers.jsx';
 import { parseSupplierCommand } from './lib/supplier.js';
 import { parseManagementVoiceCommand, SENSITIVE_VOICE_MANAGEMENT } from './lib/voiceManagement.js';
 import { parsePromiseCommand } from './lib/collections.js';
+import { applyCorrections, parseCreditCheckCommand, buildLedgers, creditCheck } from './lib/credit.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
@@ -59,7 +72,7 @@ function downloadTextFile(filename, content, type) {
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning, pendingWrites, events: allEvents, creditConfig, creditLimits } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -75,6 +88,83 @@ export default function App() {
   const [flow, setFlow] = useState(IDLE);
   const flowRef = useRef(IDLE);
   flowRef.current = flow;
+
+  // The wake-phrase listener must release the microphone while another voice flow runs.
+  useEffect(() => {
+    const active = flow.mode !== 'idle';
+    window.__ksVoiceActive = active;
+    window.dispatchEvent(new CustomEvent('khatha:voice-state', { detail: { active } }));
+  }, [flow.mode]);
+
+  // Reminder calls: when a promise falls due / breaks or a balance is long
+  // overdue, Chotu "calls" inside the app and speaks the reminder. Checked
+  // on open and every minute; snoozed/dismissed reminders stay quiet.
+  const [activeCall, setActiveCall] = useState(null);
+  const notifiedRef = useRef(new Set());
+
+  // Desktop Chotu dock state + mobile More sheet.
+  const [dockCommands, setDockCommands] = useState([]);
+  const [lastUnderstood, setLastUnderstood] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Optional shopkeeper-owned LLM relay: prompt in, strict-JSON text out.
+  // Any failure falls back to the deterministic parser inside parseEntry.
+  const relayLlm = useCallback(async (prompt) => {
+    const url = String(settings.llmRelayUrl || '').trim().replace(/\/+$/, '');
+    if (!url) throw new Error('no relay configured');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (!response.ok) throw new Error(`relay ${response.status}`);
+    const data = await response.json().catch(() => null);
+    if (typeof data === 'string') return data;
+    return data?.text ?? data?.content ?? data?.choices?.[0]?.message?.content ?? JSON.stringify(data);
+  }, [settings.llmRelayUrl]);
+
+  const handleCustomerRemind = useCallback((customer) => {
+    const reminder = manualReminder(customer);
+    if (reminder) setActiveCall({ reminder, mode: 'outbound' });
+  }, []);
+
+  const handleTestReminderCall = useCallback(() => {
+    const due = dueReminders({ customers, events: allEvents });
+    const first = due[0] || manualReminder([...customers].filter((c) => (c.balance || 0) > 0).sort((a, b) => b.balance - a.balance)[0]);
+    if (first) setActiveCall({ reminder: first, mode: 'incoming' });
+  }, [customers, allEvents]);
+
+  const handleCallDone = useCallback((reminder) => {
+    saveSnooze(reminderKey(reminder), Date.now() + 24 * 60 * 60 * 1000);
+    setActiveCall(null);
+  }, []);
+
+  const handleCallSnooze = useCallback((reminder) => {
+    saveSnooze(reminderKey(reminder), snoozeUntil());
+    setActiveCall(null);
+  }, []);
+
+  useEffect(() => {
+    if (!settings.reminderCallsEnabled || locked || !ready) return undefined;
+    const check = () => {
+      if (flowRef.current.mode !== 'idle') return;
+      const due = dueReminders({ customers, events: allEvents })
+        .filter((reminder) => !isSnoozed(reminderKey(reminder)));
+      if (!due.length) return;
+      const first = due[0];
+      if (settings.reminderNotifications) {
+        const key = reminderKey(first);
+        if (!notifiedRef.current.has(key)) {
+          notifiedRef.current.add(key);
+          showReminderNotification(first, lang).catch(() => {});
+        }
+      }
+      setActiveCall((current) => current || { reminder: first, mode: 'incoming' });
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, [settings.reminderCallsEnabled, settings.reminderNotifications, locked, ready, customers, allEvents, lang]);
 
   const [readback, setReadback] = useState(null);
   const [pinGate, setPinGate] = useState(null);
@@ -666,7 +756,9 @@ export default function App() {
   };
 
   const handleVoiceText = async (text, language = lang) => {
-    const value = String(text ?? '').trim();
+    // Phase 13 — Learn Your Shop: fix mis-hearings the shopkeeper has confirmed
+    // ("Ramu" -> "Ramesh") before anything parses the transcript.
+    const value = applyCorrections(String(text ?? '').trim(), settings.learnedCorrections || []).corrected;
     const session = ++sessionRef.current;
     if (!value) {
       setFlow({ mode: 'voice', state: 'error', transcript: '', error: t(language, 'voice.heardNothing') });
@@ -681,6 +773,30 @@ export default function App() {
 
     if (handleVoiceCustomerCommand(value, language)) return;
     if (handleVoiceManagementCommand(value, language)) return;
+
+    // Phase 13 — safe credit check by voice: "Ramesh ko 500 aur de sakta hoon?"
+    // Computed by code, spoken back; the shopkeeper still decides.
+    const creditAsk = parseCreditCheckCommand(value, customers);
+    if (creditAsk) {
+      try {
+        const ledgerRow = buildLedgers(allEvents).get(creditAsk.customerId) || null;
+        const result = creditCheck(ledgerRow, creditAsk.amount, creditConfig, Date.now(), {
+          creditLimit: creditLimits?.[creditAsk.customerId] || null
+        });
+        const spoken = `${t(language, `credit.indicator.${result.indicator}`)} ${result.headline} ${result.reasons[0]?.text || ''}`;
+        stopReadback();
+        feedback.tap();
+        speakText(spoken, language).catch(() => {});
+        notify(spoken, result.indicator === 'red' ? 'error' : 'ok');
+        setFlow(IDLE);
+        navigate(`/customers/${encodeURIComponent(creditAsk.customerId)}`);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
 
     // Collections: a spoken "kal dunga" becomes a tracked promise, not a balance edit.
     const promise = parsePromiseCommand(value, customers, { now: Date.now() });
@@ -756,9 +872,20 @@ export default function App() {
     try {
       const parsed = await parseEntry(value, {
         customers: customers.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
-        now: Date.now()
+        now: Date.now(),
+        llm: settings.llmRelayUrl ? relayLlm : undefined
       });
       if (session !== sessionRef.current) return;
+
+      // Chotu dock (desktop): remember what was heard and what it understood.
+      setDockCommands((prev) => [{ text: value, at: Date.now() }, ...prev].slice(0, 5));
+      {
+        const who = parsed.customer?.name || parsed.customer?.candidates?.[0]?.name || '';
+        const typeLabel = parsed.type === 'payment' ? t(language, 'home.entryPayment')
+          : parsed.type === 'writeoff' ? t(language, 'home.entryWriteoff')
+            : parsed.type ? t(language, 'home.entryCredit') : parsed.intent || '';
+        setLastUnderstood([who, parsed.amount ? rupees(parsed.amount) : '', typeLabel].filter(Boolean).join(' · '));
+      }
 
       // Bulk voice: a comma/aur-separated set of name+amount segments -> review list.
       if (parsed.bulk && Array.isArray(parsed.entries) && parsed.entries.length) {
@@ -910,7 +1037,8 @@ export default function App() {
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
       feedback.error();
       speakText(message, language).catch(() => {});
-    } catch {
+    } catch (err) {
+      console.error('[voice-flow] handleVoiceText failed', err);
       if (session !== sessionRef.current) return;
       setFlow({ mode: 'voice', state: 'error', transcript: value, error: t(language, 'voice.error') });
       feedback.error();
@@ -1096,13 +1224,22 @@ export default function App() {
   return (
     <div className="app">
       {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
+      {pendingWrites > 0 ? (
+        <div className="pending-banner" role="status" aria-live="polite">
+          {online
+            ? t(lang, 'sync.pending', { count: pendingWrites })
+            : t(lang, 'sync.queuedOffline', { count: pendingWrites })}
+        </div>
+      ) : null}
       {storageWarning ? (
         <div className="storage-banner" role="alert">
           <span>{t(lang, storageWarning)}</span>
           <button type="button" className="text-btn" onClick={() => navigate('/settings')}>{t(lang, 'storage.action')}</button>
         </div>
       ) : null}
-      <main className="app__main">
+      <div className="layout">
+        <AppRail active={route.name} lang={lang} />
+        <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
         ) : null}
@@ -1112,6 +1249,7 @@ export default function App() {
             lang={lang}
             onVoice={() => startVoice()}
             onManual={openManual}
+            onRemindCall={handleCustomerRemind}
           />
         ) : null}
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
@@ -1122,10 +1260,33 @@ export default function App() {
         {route.name === 'statement' ? <Statement param={route.param} lang={lang} /> : null}
         {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
         {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
-        {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
-      </main>
+        {route.name === 'settings' ? <SettingsScreen lang={lang} onTestReminderCall={handleTestReminderCall} /> : null}
+        {route.name === 'chotu' ? <Chotu lang={lang} /> : null}
+        {route.name === 'preview' && route.param === 'tax' ? <TaxPreview lang={lang} /> : null}
+        {route.name === 'preview' && route.param === 'stock' ? <StockPreview lang={lang} /> : null}
+        {route.name === 'preview' && route.param === 'signin' ? <SignInPreview lang={lang} /> : null}
+        </main>
+        <ChotuDock
+          lang={lang}
+          micState={flow.mode === 'voice' ? (flow.state || 'listening') : flow.mode === 'confirm' ? 'confirm' : flow.mode === 'review' ? 'review' : 'idle'}
+          transcript={flow.transcript || (dockCommands[0]?.text ?? '')}
+          understood={lastUnderstood}
+          commands={dockCommands}
+          onMic={() => startVoice()}
+        />
+      </div>
 
-      <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
+      <ChotuWake />
+      <ChotuOrb onUseAppVoice={() => startVoice()} />
+      <ChotuTakeover onUseAppVoice={() => startVoice()} />
+      <BottomNav
+        active={route.name}
+        lang={lang}
+        onMic={() => startVoice()}
+        onMore={() => setMoreOpen(true)}
+        moreActive={moreOpen}
+      />
+      {moreOpen ? <MoreSheet lang={lang} active={route.name} onClose={() => setMoreOpen(false)} /> : null}
 
       {flow.mode === 'review' ? (
         <div className="bulk-review" role="dialog" aria-modal="true" aria-label={t(lang, 'review.bulkTitle')}>
@@ -1138,6 +1299,17 @@ export default function App() {
             onCancel={() => setFlow(IDLE)}
           />
         </div>
+      ) : null}
+
+      {activeCall ? (
+        <ReminderCall
+          reminder={activeCall.reminder}
+          mode={activeCall.mode}
+          lang={lang}
+          onDone={handleCallDone}
+          onSnooze={handleCallSnooze}
+          onClose={() => setActiveCall(null)}
+        />
       ) : null}
 
       {flow.mode === 'voice' ? (
