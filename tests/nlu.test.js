@@ -222,6 +222,33 @@ test('intent detection distinguishes udhaar, payment, balance, correction and un
   assert.equal(detectIntent('Ramesh ne 200 diye').intent, 'repay');
 });
 
+test('Kannada payment verbs are repay, never the bare name+amount credit default', async () => {
+  // ಪಾವತಿ is a stem: ಪಾವತಿಸಿದರು / ಪಾವತಿಸಿದ್ದಾರೆ inflections must match too.
+  assert.equal(detectIntent('ರಮೇಶ್ ಅವರು 500 ಪಾವತಿ ಮಾಡಿದರು').intent, 'repay');
+  assert.equal(detectIntent('ರಮೇಶ್ 500 ಪಾವತಿಸಿದರು').intent, 'repay');
+  assert.equal(detectIntent('ಲಕ್ಷ್ಮಿ 200 ಕಟ್ಟಿದರು').intent, 'repay');
+  assert.equal(detectIntent('ಮೀನಾ 300 ತೀರಿಸಿದರು').intent, 'repay');
+  assert.equal(detectIntent('Ramesh 500 paavathi madidaru').intent, 'repay');
+  // Dative "gave TO her" is still credit — bare 'ಕೊಟ್ಟ' must not read as a repayment stem.
+  assert.equal(detectIntent('ಶಾಂತಿಗೆ ಎರಡು ಸಾವಿರ ಕೊಟ್ಟಿದ್ದು').intent, 'unknown');
+  assert.equal(detectIntent('ಶಾಂತಿಗೆ 500 ಉಧಾರ').intent, 'add');
+
+  const pay = await parseEntry('ರಮೇಶ್ ಅವರು ಐದು ನೂರು ಪಾವತಿ ಮಾಡಿದರು', { customers: CUSTOMERS, now: T0 });
+  assert.equal(pay.intent, 'repay');
+  assert.equal(pay.type, 'payment');
+  assert.equal(pay.amount, 500);
+  assert.equal(pay.customer.name, 'Ramesh');
+  assert.equal(pay.action, 'confirm');
+});
+
+test('romanised Kannada dative resolves to the existing customer, not a new one', () => {
+  assert.equal(resolveCustomer('Rameshge mooru nooru udhaar', CUSTOMERS).name, 'Ramesh');
+  assert.equal(resolveCustomer('Priyage eradu savira udhaar', CUSTOMERS).name, 'Priya');
+  assert.equal(resolveCustomer('Meenage nooru udhaar', CUSTOMERS).name, 'Meena');
+  // The >=5-char stem guard: a genuinely new "George" is not truncated to "Geor".
+  assert.equal(normalizeName(resolveCustomer('George ka 100 udhaar', CUSTOMERS).name), 'george');
+});
+
 test('language detection and items extraction', () => {
   assert.equal(detectLanguage('Ramesh ka 340'), 'en');
   assert.equal(detectLanguage('रमेश का 340'), 'hi');
