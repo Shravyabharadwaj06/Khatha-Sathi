@@ -167,37 +167,32 @@ export default function ChotuLandingOrb() {
     if (recorder && recorder.state !== "inactive") recorder.stop();
   };
 
-  // "Hey Chotu" wake on this page. Browsers need a user gesture before the
-  // mic can start, so listening arms itself after the first tap/keypress.
+  // "Hey Chotu" wake on this page. Listening starts as soon as the page
+  // loads; if the browser blocks that first start (mic permission needs a
+  // gesture), the first tap/keypress re-arms the same listener.
   useEffect(() => {
-    let listener = null;
-    let armed = false;
-    const arm = () => {
-      if (armed || listener) return;
-      armed = true;
-      listener = createWakePhraseListener({
-        language: "hi",
-        onWake: () => {
-          setOpen(true);
-          setWakeListening(false);
-          push("assistant", "Haan ji, main yahin hoon! Boliye — kya likhun khate mein?");
-          window.setTimeout(() => startRecordingRef.current?.(), 500);
-        },
-        onStatus: (status) => {
-          if (status === "listening") setWakeListening(true);
-          if (status === "woken" || status === "stopped" || status === "blocked") setWakeListening(false);
-        },
-        onError: () => setWakeListening(false)
-      });
-      listener.start();
-    };
-    const gesture = () => arm();
+    const listener = createWakePhraseListener({
+      language: "hi",
+      onWake: () => {
+        setOpen(true);
+        setWakeListening(false);
+        push("assistant", "Haan ji, main yahin hoon! Boliye — kya likhun khate mein?");
+        window.setTimeout(() => startRecordingRef.current?.(), 500);
+      },
+      onStatus: (status) => {
+        if (status === "listening") setWakeListening(true);
+        if (status === "woken" || status === "stopped" || status === "blocked") setWakeListening(false);
+      },
+      onError: () => setWakeListening(false)
+    });
+    listener.start();
+    const gesture = () => listener.start();
     window.addEventListener("pointerdown", gesture, { once: true });
     window.addEventListener("keydown", gesture, { once: true });
     return () => {
       window.removeEventListener("pointerdown", gesture);
       window.removeEventListener("keydown", gesture);
-      listener?.stop();
+      listener.stop();
     };
   }, [push]);
 
