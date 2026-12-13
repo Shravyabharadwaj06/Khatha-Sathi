@@ -62,6 +62,7 @@ Phase 3; the prototype is the reference, not `src/`.
 | 7 — Customers, corrections, audit trail | [11-nlu.md](../README.md), `src/app/screens/Customers.jsx` | done |
 | 8 — Security, offline, accessibility foundations | [14-trust-layer.md](14-trust-layer.md), `src/app/lib/crypto.js` | done (encrypted ledger at rest; Vercel deploy gated on Vercel authorization) |
 | 9 — Trust layer: receipts, disputes, staff mode, speaker enrollment | [14-trust-layer.md](14-trust-layer.md), `src/app/screens/DisputesInbox.jsx` | done (receipts queued locally; real WhatsApp/SMS send needs a backend relay) |
+| 10 — Everyday power: statements, bahi import, supplier khata, bulk review | [15-everyday-power.md](15-everyday-power.md), `src/app/screens/{Statement,BahiImport,Suppliers}.jsx` | done (statements via customer detail; bahi + suppliers via Reports; OCR best-effort with paste fallback) |
 
 `npm test` covers all layers. `npm run build` emits the app shell plus the developer ledger
 inspector (`dist/ledger.html`, `noindex`, intentionally not linked in the shopkeeper UI).
@@ -80,6 +81,21 @@ Everything built through Phase 5 has a user-facing or developer-facing place to 
 
 `design/` and `ledger.html` are proof/developer artifacts, not shopkeeper screens. The app's
 own entry points are Home, Customers, Ask, Reports, Audit and Settings.
+
+## Phase 6–10 visibility check
+
+Everything built through Phase 10 is reachable in the app (verified in-browser).
+
+| Phase | Built artifact | Where to see it |
+|---|---|---|
+| 6 | App shell, onboarding, PWA, bottom nav + mic | Home / Customers / Ask / Reports tabs |
+| 7 | Customers, corrections, audit trail, voice edit/merge, ageing buckets | Customers tab + detail; **Reports → hash chain → Audit** |
+| 8 | Encrypted ledger at rest, PIN gate, offline boot, large-text | Lock screen on PIN set (Settings); large-text switch in Reports |
+| 9 | Receipts log, disputes inbox, staff mode, speaker enrollment | Settings sections; **Home dispute banner → `/disputes`** |
+| 10 | Statements (WhatsApp/print), bahi import, supplier khata, bulk review, itemized entries | **Customer detail → Statement**; **Reports → Bahi import / Supplier khata**; bulk phrases open the review list |
+
+Still gated on humans/infra (not code): real WhatsApp/SMS send needs a backend relay;
+Vercel deploy needs the repo owner's Vercel authorization; Gnani needs its key/relay.
 
 ## What this prototype is, honestly
 
