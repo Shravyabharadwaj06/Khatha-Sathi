@@ -19,7 +19,7 @@ Primary job: *record and recall who owes what, without losing money or a custome
 - **payment / jama** — money received (decreases balance)
 - **entry** — one immutable ledger row: `{id, customer, amount, type, note, date, ts}`
 - **draft** — parsed entry not yet saved; editable
-- **balance** — derived sum, never stored (`balanceOf` in `src/lib/ledger.js`)
+- **balance** — derived sum, never stored (replay-derived in `src/ledger/derive.js`)
 
 ## 3. Global rules (apply to every flow)
 
