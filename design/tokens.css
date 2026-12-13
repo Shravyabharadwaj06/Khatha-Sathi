@@ -1,54 +1,54 @@
 /* ==========================================================================
-   Khatha-Sathi design tokens — v1 (Phase 2)
-   Warm, paper-like, readable at arm's length under a shop light.
+   Khatha-Sathi design tokens — v2 (solid frontend)
+   Deep teal + warm amber on soft mint-ivory. Fresh, calm, high-contrast in
+   bright shop light; deliberately unlike the old purple prototype.
    Load this before any component CSS. No colour is used outside these names.
 
    Rules that the tokens enforce:
-   - red (--red-*) is ONLY for overdue or disputed. Never "delete", never "error"
-     (errors use ink + icon, because red must keep meaning money risk).
-   - saffron (--saffron-*) is ONLY the mic / listening state. It must stay rare.
-   - green is ownership: primary action, confirmed state, money in.
+   - red (--red-*) is ONLY for overdue or disputed (money risk).
+   - amber (--saffron-*) is the mic / listening / attention accent; stay sparing.
+   - teal (--green-*) is ownership: primary action, confirmed state, money in.
    ========================================================================== */
 
 :root {
-  /* ---- surfaces: warm off-white, like the paper khata ------------------- */
-  --bg:              #FAF7F0;   /* app background */
+  /* ---- surfaces: soft mint-ivory, crisp white cards --------------------- */
+  --bg:              #EDF5F1;   /* app background */
   --surface:         #FFFFFF;   /* cards, sheets */
-  --surface-sunk:    #F2EDE2;   /* inputs, chips, pressed rows */
-  --surface-ink:     #17231E;   /* dark panel (balance hero) */
-  --tint-green:      #E7F0E9;
-  --tint-saffron:    #FBEBD3;
-  --tint-red:        #FBE6E3;
+  --surface-sunk:    #DDECE5;   /* inputs, chips, pressed rows */
+  --surface-ink:     #06231F;   /* deep teal panel (balance hero) */
+  --tint-green:      #D3F2E4;
+  --tint-saffron:    #FFE9BE;
+  --tint-red:        #FFE0D6;
 
   /* ---- ink ------------------------------------------------------------- */
-  --ink:             #17231E;   /* primary text, 12.9:1 on --bg */
-  --ink-soft:        #4E5F55;   /* secondary text, 7.0:1 */
-  --ink-faint:       #78877D;   /* hints only, never body copy */
-  --ink-invert:      #F7F4EC;
-  --ink-invert-soft: #C9D5CD;
+  --ink:             #082723;   /* primary text */
+  --ink-soft:        #2F5148;   /* secondary text */
+  --ink-faint:       #6E8A81;   /* hints only, never body copy */
+  --ink-invert:      #F2FBF7;
+  --ink-invert-soft: #B9DCD2;
 
   /* ---- lines ----------------------------------------------------------- */
-  --line:            #E3DCCD;
-  --line-strong:     #CFC6B2;
-  --line-invert:     #2C4036;
+  --line:            #C7DECF;
+  --line-strong:     #97BCA9;
+  --line-invert:     #12473E;
 
-  /* ---- green: primary / confirmed / money in --------------------------- */
-  --green-900:       #0E3A2B;
-  --green-700:       #175C43;   /* primary button, links, focus */
-  --green-600:       #1E6B4F;   /* hover */
-  --green-500:       #2E7D5B;
-  --green-200:       #B9D3C3;
+  /* ---- teal (named --green-* for component compatibility) --------------- */
+  --green-900:       #043F3A;
+  --green-700:       #0F766E;   /* primary button, links, focus */
+  --green-600:       #0E8577;   /* hover */
+  --green-500:       #14B8A6;
+  --green-200:       #99E5D6;
 
-  /* ---- saffron: mic (solid) + "needs a human decision" (tint) ----------- */
-  --saffron-700:     #A9610B;
-  --saffron-600:     #C2760F;   /* mic ring, waveform */
-  --saffron-500:     #E08A1E;   /* mic fill */
-  --saffron-200:     #F6D9A9;
+  /* ---- amber (mic / attention accent; variable names kept stable) ------- */
+  --saffron-700:     #B45309;
+  --saffron-600:     #D97706;   /* mic ring, waveform */
+  --saffron-500:     #F59E0B;   /* mic fill */
+  --saffron-200:     #FDE68A;
 
   /* ---- red: overdue / disputed only ------------------------------------ */
-  --red-700:         #8C1D18;
-  --red-600:         #B3261E;
-  --red-200:         #EBB6B1;
+  --red-700:         #9A3412;
+  --red-600:         #C2410C;
+  --red-200:         #FDBA9B;
 
   /* ---- type ------------------------------------------------------------ */
   /* One family covers Latin, Kannada and Devanagari so mixed lines align. */
@@ -90,9 +90,9 @@
   --radius-pill: 999px;
 
   /* ---- depth (soft, paper-like; never a hard drop shadow) --------------- */
-  --shadow-card:  0 1px 2px #17231E0A, 0 8px 24px #17231E0D;
-  --shadow-sheet: 0 -8px 32px #17231E1A;
-  --shadow-mic:   0 10px 28px #E08A1E40;
+  --shadow-card:  0 1px 2px #06231F12, 0 10px 28px #06231F14;
+  --shadow-sheet: 0 -8px 32px #06231F22;
+  --shadow-mic:   0 12px 32px #F59E0B59;
 
   /* ---- targets & motion ------------------------------------------------ */
   --tap-min: 48px;

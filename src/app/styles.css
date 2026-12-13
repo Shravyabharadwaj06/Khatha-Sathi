@@ -2506,3 +2506,47 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .timeline-step.is-done { color:var(--green-700); border-color:var(--green-700); }
 .timeline-step.is-current { color:var(--saffron-700); border-color:var(--saffron-500); font-weight:700; }
 .timeline-step.is-failed { color:#fff; background:var(--red-700); border-color:var(--red-700); }
+
+/* Solid-frontend theme v2 — deep teal + amber on mint-ivory (all screens) */
+.app {
+  background:
+    radial-gradient(560px 260px at 85% -60px, #F59E0B26, transparent 65%),
+    radial-gradient(520px 300px at -10% 12%, #14B8A61F, transparent 60%),
+    linear-gradient(180deg, #F4FAF6 0%, var(--bg) 42%, #E7F2EC 100%);
+}
+.balance-hero {
+  background: linear-gradient(135deg, #042E2A 0%, #065F56 52%, #0F766E 100%);
+  border: 1px solid #0E857766;
+  box-shadow: 0 18px 40px #06231F33;
+}
+.balance-hero::after {
+  background: radial-gradient(circle, #F59E0B4D 0%, transparent 68%);
+}
+.brand-mark__dot { background: var(--saffron-500); box-shadow: 0 0 0 4px #F59E0B26; }
+.btn--primary {
+  background: linear-gradient(135deg, var(--green-600), var(--green-700));
+  box-shadow: 0 8px 20px #0F766E33;
+}
+.btn--primary:hover { filter: brightness(1.06); }
+.bottom-nav {
+  width: min(94%, 540px);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: #FFFFFFE8;
+  box-shadow: 0 14px 34px #06231F24;
+  backdrop-filter: blur(14px);
+}
+.nav-item { border-radius: var(--radius-pill); }
+.nav-item.is-active { background: var(--tint-green); }
+.nav-mic { border: 3px solid #FFFFFF; background: linear-gradient(160deg, #FBBF24, #D97706); }
+.customer-row { border-radius: var(--radius-md); }
+.customer-row:hover { background: var(--surface-sunk); }
+.settings-card { box-shadow: var(--shadow-card); }
+.voice-overlay {
+  background:
+    radial-gradient(620px 420px at 50% 28%, #F59E0B33, transparent 62%),
+    radial-gradient(720px 520px at 50% 115%, #14B8A630, transparent 62%),
+    var(--surface-ink);
+}
+@media print { .app { background:#fff; } }
