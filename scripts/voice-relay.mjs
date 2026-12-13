@@ -63,6 +63,18 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      ok: true,
+      service: 'Khatha-Sathi voice relay (backend only — no web page here)',
+      gnaniConfigured: Boolean(GNANI_KEY),
+      hint: 'Open the app at http://localhost:3000 — this relay only forwards voice to Gnani.',
+      endpoints: { health: '/health', tts: 'POST /tts', stt: 'WS /stt' }
+    }));
+    return;
+  }
+
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
