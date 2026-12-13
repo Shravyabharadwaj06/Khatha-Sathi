@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, KeyRound } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Upload, Shield, Trash2, Plus, X, FileJson, KeyRound, Mic, UserCog, MessageSquareText } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
@@ -19,12 +19,16 @@ function download(filename, content, type) {
 }
 
 export default function Settings({ lang }) {
-  const { settings, updateSettings, setLanguage, exportJSON, notify, demo, ledger, setPinCode } = useApp();
+  const { settings, updateSettings, setLanguage, exportJSON, notify, demo, ledger, setPinCode, getMessages } = useApp();
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
   const [hotWord, setHotWord] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const fileRef = useRef(null);
+  const [staffName, setStaffName] = useState(settings.staffName || '');
+  const [approvalThreshold, setApprovalThreshold] = useState(String(settings.approvalThreshold ?? 500));
+  const [speakerName, setSpeakerName] = useState('');
+  const [speakerPhrase, setSpeakerPhrase] = useState('');
 
   const savePin = async () => {
     if (!/^\d{4}$/.test(pin) || pin !== pin2) {
@@ -92,6 +96,52 @@ export default function Settings({ lang }) {
     }
   };
 
+  const toggleReceipts = () => {
+    feedback.tap();
+    const next = !settings.receiptsEnabled;
+    updateSettings({ receiptsEnabled: next });
+    if (next) {
+      const entry = { at: Date.now(), action: 'receipts-enabled', note: settings.receiptChannel || 'whatsapp' };
+      updateSettings({ consentLog: [...(settings.consentLog || []).slice(-59), entry], receiptsEnabled: next });
+    }
+    notify(t(lang, 'common.done'), 'ok');
+  };
+
+  const setReceiptChannel = (channel) => {
+    feedback.tap();
+    updateSettings({ receiptChannel: channel });
+  };
+
+  const saveStaffMode = () => {
+    const name = staffName.trim();
+    const threshold = Math.max(0, Math.round(Number(approvalThreshold) || 0));
+    updateSettings({ staffMode: Boolean(name), staffName: name, approvalThreshold: threshold });
+    feedback.success();
+    notify(t(lang, 'common.done'), 'ok');
+  };
+
+  const addSpeaker = () => {
+    const name = speakerName.trim();
+    if (!name) return;
+    const phrase = speakerPhrase.trim();
+    const speakers = [...(settings.speakers || [])];
+    if (speakers.some((sp) => sp.name.toLowerCase() === name.toLowerCase())) {
+      notify(t(lang, 'staff.enrolled'), 'error');
+      return;
+    }
+    speakers.push({ id: `sp_${Date.now().toString(36)}`, name: name.slice(0, 60), phrase: phrase.slice(0, 120), enrolledAt: Date.now() });
+    updateSettings({ speakers });
+    setSpeakerName(''); setSpeakerPhrase('');
+    feedback.success();
+    notify(t(lang, 'speaker.enrolled'), 'ok');
+  };
+
+  const removeSpeaker = (id) => {
+    feedback.tap();
+    updateSettings({ speakers: (settings.speakers || []).filter((sp) => sp.id !== id) });
+  };
+
+  const messages = getMessages();
   const consentLog = settings.consentLog || [];
 
   return (
@@ -154,6 +204,70 @@ export default function Settings({ lang }) {
           <button type="button" className="report-action" onClick={() => fileRef.current?.click()}><Upload size={21} /><span>{t(lang, 'settings.restore')}</span></button>
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) restoreFile(f); e.target.value = ''; }} />
+      </section>
+
+      <section className="settings-card">
+        <h2><MessageSquareText size={18} /> {t(lang, 'receipts.title')}</h2>
+        <p className="small muted">{t(lang, 'receipts.hint')}</p>
+        <div className="setting-row">
+          <div className="setting-row__text">
+            <strong>{t(lang, 'receipts.on')}</strong>
+            <span className="small muted">{settings.receiptsEnabled ? t(lang, 'receipts.sent') : t(lang, 'receipts.off')}</span>
+          </div>
+          <button type="button" className={`btn btn--sm ${settings.receiptsEnabled ? 'btn--primary' : 'btn--secondary'}`} onClick={toggleReceipts} role="switch" aria-checked={Boolean(settings.receiptsEnabled)}>
+            {settings.receiptsEnabled ? t(lang, 'receipts.on') : t(lang, 'receipts.off')}
+          </button>
+        </div>
+        <label className="field-label" htmlFor="receipt-channel">{t(lang, 'receipts.channel')}</label>
+        <select id="receipt-channel" className="plain-input" value={settings.receiptChannel || 'whatsapp'} onChange={(e) => setReceiptChannel(e.target.value)}>
+          <option value="whatsapp">{t(lang, 'receipts.whatsapp')}</option>
+          <option value="sms">{t(lang, 'receipts.sms')}</option>
+        </select>
+        <p className="small muted">{t(lang, 'receipts.log')}</p>
+        {messages.length === 0 ? (
+          <p className="small muted">{t(lang, 'receipts.noMessages')}</p>
+        ) : (
+          <ul className="history-list">
+            {messages.slice().reverse().slice(0, 8).map((m) => (
+              <li key={m.eventId} className="history-row">
+                <div><strong>{m.channel === 'whatsapp' ? t(lang, 'receipts.whatsapp') : t(lang, 'receipts.sms')}</strong><span className="small muted">{new Date(m.at).toLocaleString()}</span></div>
+                <span className="small muted">{m.body}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="settings-card">
+        <h2><UserCog size={18} /> {t(lang, 'staff.title')}</h2>
+        <p className="small muted">{t(lang, 'staff.hint')}</p>
+        <label className="field-label" htmlFor="staff-name">{t(lang, 'staff.name')}</label>
+        <input id="staff-name" className="plain-input" value={staffName} onChange={(e) => setStaffName(e.target.value.slice(0, 60))} placeholder="Ramesh" autoComplete="off" />
+        <label className="field-label" htmlFor="staff-threshold">{t(lang, 'staff.threshold')}</label>
+        <input id="staff-threshold" className="plain-input" inputMode="numeric" value={approvalThreshold} onChange={(e) => setApprovalThreshold(e.target.value.replace(/[^\d]/g, '').slice(0, 8))} autoComplete="off" />
+        <button type="button" className="btn btn--primary btn--full" onClick={saveStaffMode}>{t(lang, 'common.save')}</button>
+      </section>
+
+      <section className="settings-card">
+        <h2><Mic size={18} /> {t(lang, 'speaker.title')}</h2>
+        <p className="small muted">{t(lang, 'speaker.hint')}</p>
+        <div className="alias-row">
+          <input className="plain-input" value={speakerName} onChange={(e) => setSpeakerName(e.target.value)} placeholder={t(lang, 'speaker.name')} autoComplete="off" />
+          <button type="button" className="btn btn--secondary btn--sm" onClick={addSpeaker} disabled={!speakerName.trim()}><Plus size={16} /> {t(lang, 'speaker.add')}</button>
+        </div>
+        <input className="plain-input" value={speakerPhrase} onChange={(e) => setSpeakerPhrase(e.target.value)} placeholder={t(lang, 'speaker.phrase')} autoComplete="off" />
+        {(settings.speakers || []).length === 0 ? (
+          <p className="small muted">{t(lang, 'speaker.empty')}</p>
+        ) : (
+          <ul className="history-list">
+            {(settings.speakers || []).map((sp) => (
+              <li key={sp.id} className="history-row">
+                <div><strong>{sp.name}</strong><span className="small muted">{sp.phrase || ''}</span></div>
+                <button type="button" className="icon-btn icon-btn--sm" onClick={() => removeSpeaker(sp.id)} aria-label={t(lang, 'speaker.remove')}><X size={16} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="settings-card">

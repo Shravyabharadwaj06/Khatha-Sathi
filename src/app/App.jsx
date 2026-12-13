@@ -12,7 +12,7 @@ import {
   gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor
 } from './lib/voice/gate.js';
 import {
-  findUndoTarget, findCorrectionTarget, buildCorrectionPatch
+  findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets
 } from './lib/voice/targets.js';
 import { parseEntry } from '../nlu/parse.js';
 import Onboarding from './screens/Onboarding.jsx';
@@ -21,6 +21,7 @@ import Customers from './screens/Customers.jsx';
 import Ask from './screens/Ask.jsx';
 import Reports from './screens/Reports.jsx';
 import AuditTrail from './screens/AuditTrail.jsx';
+import DisputesInbox from './screens/DisputesInbox.jsx';
 import SettingsScreen from './screens/Settings.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
@@ -30,6 +31,11 @@ import ReadbackBar from './components/ReadbackBar.jsx';
 import PinGate from './components/PinGate.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import Toast from './components/Toast.jsx';
+import ReviewList from './components/ReviewList.jsx';
+import Statement from './screens/Statement.jsx';
+import BahiImport from './screens/BahiImport.jsx';
+import Suppliers from './screens/Suppliers.jsx';
+import { parseSupplierCommand } from './lib/supplier.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
@@ -51,13 +57,14 @@ function draftFromPayload(payload, customers) {
     note: payload.note || null,
     needs: [],
     confidence: 1,
-    transcript: payload.transcript || ''
+    transcript: payload.transcript || '',
+    items: Array.isArray(payload.items) ? payload.items : []
   };
 }
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -187,10 +194,22 @@ export default function App() {
     showBalanceCustomer(parsed, language);
   };
 
+  const needsOwnerApproval = (draft) => {
+    if (!settings.staffMode || !settings.staffName?.trim()) return false;
+    if (draft.type === 'writeoff') return false; // already PIN-gated
+    const amount = Number(draft.amount);
+    return Number.isFinite(amount) && amount > (settings.approvalThreshold ?? 500);
+  };
+
   const commitDraft = (draft, { language = lang } = {}) => {
     // Sensitive action (write-off) is gated by the PIN; PinGate also accepts a spoken PIN.
     if (draft.type === 'writeoff' && settings?.pinHash) {
-      setPinGate({ language, draft });
+      setPinGate({ language, draft, kind: 'writeoff' });
+      return;
+    }
+    // Phase 9 — staff entries above the owner's approval threshold go to the owner.
+    if (needsOwnerApproval(draft)) {
+      setPinGate({ language, draft, kind: 'staff' });
       return;
     }
     performCommit(draft, { language });
@@ -209,11 +228,16 @@ export default function App() {
       if (!Number.isInteger(draft.amount) || draft.amount < 1) throw new Error('NO_AMOUNT');
 
       const data = { customerId, amount: draft.amount, source: 'voice' };
+      if (draft.items?.length) data.items = draft.items.slice(0, 20).map((i) => String(i).slice(0, 40));
       if (draft.type === 'writeoff') data.reason = draft.note || 'Spoken write-off';
       else if (draft.note) data.note = draft.note;
       if (draft.transcript) data.transcript = draft.transcript;
 
       const event = append(draft.type, data);
+      // Phase 9 — send a receipt after a credit (consent-gated, opt-out aware).
+      if (event?.type === 'credit') {
+        try { app.sendReceipt({ customerId, amount: draft.amount }); } catch { /* never block the commit */ }
+      }
       sessionRef.current += 1;
       clarifyCtxRef.current = null;
       stopRecognizer();
@@ -454,6 +478,55 @@ export default function App() {
   const handleVoiceCustomerCommand = (value, language) => {
     const raw = String(value || '').trim();
     const lower = raw.toLowerCase();
+
+    // Phase 9 — customer dispute: "dispute Ramesh", "Ramesh ne galat kaha", "Ramesh said galat".
+    const disputeMatch = raw.match(/^(?:dispute|galat)\s+(.+)$/i)
+      || raw.match(/^(.+?)\s+(?:ne|ko|hai)\s*galat/i)
+      || raw.match(/^(.+?)\s+said\s+(?:galat|wrong|incorrect|गलत)/i);
+    if (disputeMatch) {
+      const name = disputeMatch[1].trim().replace(/[.।!?]+$/, '');
+      const live = liveTargets(app.events || []).filter((e) => ['credit', 'payment', 'writeoff'].includes(e.type));
+      let target = null;
+      if (name && !/^(?:last|latest|something|this)$/i.test(name)) {
+        const customer = findCustomerByName(name, customers);
+        if (customer) {
+          const mine = live.filter((e) => e.data?.customerId === customer.id);
+          target = mine.length ? mine[mine.length - 1] : null;
+        }
+      } else {
+        const named = live.length ? live[live.length - 1] : null;
+        target = named;
+      }
+      if (!target) {
+        const message = t(language, 'dispute.noTarget');
+        setFlow({ mode: 'voice', state: 'error', transcript: raw, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return true;
+      }
+      try {
+        stopReadback();
+        app.disputeEvent({
+          targetId: target.id,
+          reason: 'Customer said galat',
+          source: 'voice',
+          channel: 'whatsapp'
+        });
+        feedback.success();
+        const customer = customers.find((c) => c.id === target.data?.customerId);
+        const msg = t(language, 'dispute.alert', { name: customer?.name || '—', amount: rupees(target.data?.amount || 0) });
+        notify(msg, 'error');
+        speakText(msg, language).catch(() => {});
+        setFlow(IDLE);
+        navigate('/');
+        return true;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return true;
+      }
+    }
+
     const addMatch = raw.match(/^(?:add customer|new customer|naya grahak|naya customer|ಹೊಸ ಗ್ರಾಹಕ|naya graahak)\s+(.+)$/i);
     if (addMatch) {
       const name = addMatch[1].trim().replace(/[.。!?]+$/, '');
@@ -545,12 +618,62 @@ export default function App() {
 
     if (handleVoiceCustomerCommand(value, language)) return;
 
+    // Reverse khata: supplier voice commands ("supplier Stock se 1200 liye").
+    const supplierCmd = parseSupplierCommand(value, getSuppliers());
+    if (supplierCmd) {
+      const supplierName = supplierCmd.name || '—';
+      if (!supplierCmd.supplierId) {
+        const message = t(language, 'khata.unknownSupplier', { name: supplierName });
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      try {
+        stopReadback();
+        appendSupplier(supplierCmd.type, { supplierId: supplierCmd.supplierId, amount: supplierCmd.amount, note: 'Spoken entry' });
+        clarifyCtxRef.current = null;
+        feedback.success();
+        notify(t(language, 'khata.saved'), 'ok');
+        setFlow(IDLE);
+        navigate(`/khata/${encodeURIComponent(supplierCmd.supplierId)}`);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
+
     try {
       const parsed = await parseEntry(value, {
         customers: customers.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
         now: Date.now()
       });
       if (session !== sessionRef.current) return;
+
+      // Bulk voice: a comma/aur-separated set of name+amount segments -> review list.
+      if (parsed.bulk && Array.isArray(parsed.entries) && parsed.entries.length) {
+        const proposed = parsed.entries
+          .filter((e) => Number.isInteger(e.amount) && e.amount > 0 && e.customer)
+          .map((e) => {
+            const byName = customers.find((c) => c.id === e.customer?.id);
+            return {
+              customerId: e.customer?.id || null,
+              customerName: byName?.name || e.customer?.name || '',
+              matchedName: byName?.name || null,
+              matched: Boolean(byName),
+              amount: e.amount,
+              type: e.type || 'credit',
+              ok: true
+            };
+          });
+        if (proposed.length >= 1) {
+          stopSpeaking();
+          setFlow({ mode: 'review', entries: proposed, transcript: value, language });
+          return;
+        }
+      }
 
       if (parsed.intent === 'balance') {
         handleBalance(parsed, language);
@@ -754,6 +877,38 @@ export default function App() {
     recognizer.start();
   };
 
+  const handleBulkConfirm = (kept) => {
+    let committed = 0;
+    let failed = 0;
+    for (const entry of kept) {
+      try {
+        let customerId = entry.customerId;
+        if (!customerId) {
+          if (!entry.customerName) throw new Error('no customer');
+          const result = addCustomer({ name: entry.customerName });
+          customerId = result.customer.id;
+        }
+        if (!Number.isInteger(entry.amount) || entry.amount < 1) throw new Error('bad amount');
+        append(entry.type, {
+          customerId,
+          amount: entry.amount,
+          source: 'voice',
+          note: 'Bulk voice entry',
+          transcript: flowRef.current?.transcript || ''
+        });
+        committed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    clarifyCtxRef.current = null;
+    stopSpeaking();
+    setFlow(IDLE);
+    feedback.success();
+    notify(t(lang, 'toast.recorded'), 'ok');
+    if (committed > 0) navigate('/');
+  };
+
   const openManual = (customer = null, type = 'credit') => {
     feedback.tap();
     clarifyCtxRef.current = null;
@@ -846,10 +1001,27 @@ export default function App() {
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
         {route.name === 'reports' ? <Reports lang={lang} /> : null}
         {route.name === 'audit' ? <AuditTrail param={route.param} lang={lang} /> : null}
+        {route.name === 'disputes' ? <DisputesInbox lang={lang} /> : null}
+        {route.name === 'statement' ? <Statement param={route.param} lang={lang} /> : null}
+        {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
+        {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
         {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
       </main>
 
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
+
+      {flow.mode === 'review' ? (
+        <div className="bulk-review" role="dialog" aria-modal="true" aria-label={t(lang, 'review.bulkTitle')}>
+          <ReviewList
+            entries={flow.entries}
+            lang={lang}
+            title={t(lang, 'review.bulkTitle')}
+            confirmLabel={t(lang, 'review.commitAll')}
+            onConfirm={handleBulkConfirm}
+            onCancel={() => setFlow(IDLE)}
+          />
+        </div>
+      ) : null}
 
       {flow.mode === 'voice' ? (
         <VoiceOverlay
@@ -894,7 +1066,7 @@ export default function App() {
         <PinGate
           lang={pinGate.language}
           pinHash={settings.pinHash}
-          title={t(pinGate.language, 'pin.sensitive')}
+          title={t(pinGate.language, pinGate.kind === 'staff' ? 'pin.staffTitle' : 'pin.sensitive')}
           onClose={() => setPinGate(null)}
           onSuccess={() => {
             const { language, draft } = pinGate;

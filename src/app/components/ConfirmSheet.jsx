@@ -82,7 +82,8 @@ export default function ConfirmSheet({ draft, lang, customers, onClose, onConfir
       customerId: selectedId || null,
       newCustomerName: selectedId ? null : cleanQuery,
       note: note.trim() || null,
-      transcript: draft?.transcript || ''
+      transcript: draft?.transcript || '',
+      items: Array.isArray(draft?.items) ? draft.items.slice(0, 20).map((i) => String(i).slice(0, 40)) : []
     });
   };
 
@@ -245,6 +246,17 @@ export default function ConfirmSheet({ draft, lang, customers, onClose, onConfir
           </div>
         )}
       </div>
+
+      {Array.isArray(draft?.items) && draft.items.length ? (
+        <div className="confirm-section confirm-section--items">
+          <span className="field-label">{t(lang, 'confirm.items')}</span>
+          <ul className="confirm-items">
+            {draft.items.slice(0, 20).map((item, i) => (
+              <li key={i} className="confirm-items__row">{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="confirm-section">
         <label className="field-label" htmlFor="confirm-note">

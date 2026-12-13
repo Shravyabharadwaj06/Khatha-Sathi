@@ -15,7 +15,15 @@ export const DEFAULT_SETTINGS = Object.freeze({
   micGranted: false,
   largeText: false,
   hotWords: [],
-  consentLog: []
+  consentLog: [],
+  // Phase 9 — trust layer
+  receiptsEnabled: false,          // owner opt-in to receipts after a credit
+  receiptChannel: 'whatsapp',       // 'whatsapp' | 'sms'
+  receiptOptOut: [],                // customerIds that opted out of receipts
+  staffMode: false,                // staff entries tagged with staffName
+  staffName: '',                    // who the shop records as "added by"
+  approvalThreshold: 500,           // entries above this need owner approval when staff mode is on
+  speakers: []                      // [{ id, name, phrase, enrolledAt }] best-effort enrollment
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';

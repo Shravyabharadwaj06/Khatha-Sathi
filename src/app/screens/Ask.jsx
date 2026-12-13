@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Search, ArrowRight, MessageCircleQuestion, RefreshCw } from 'lucide-react';
+import { Search, ArrowRight, MessageCircleQuestion, RefreshCw, PhoneCall } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { rupees } from '../lib/format.js';
+import { ShieldAlert } from 'lucide-react';
 import { feedback } from '../lib/feedback.js';
 import { resolveCustomer } from '../../nlu/customers.js';
 import Avatar from '../components/Avatar.jsx';
@@ -11,10 +12,13 @@ import { navigate } from '../lib/router.js';
 const EXAMPLES = ['ask.example1', 'ask.example2', 'ask.example3'];
 
 export default function Ask({ lang }) {
-  const { customers } = useApp();
+  const { customers, events, isDisputed } = useApp();
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
   const [asked, setAsked] = useState(false);
+  const [phoneQuery, setPhoneQuery] = useState('');
+  const [verifiedCustomer, setVerifiedCustomer] = useState(null);
+  const [phoneError, setPhoneError] = useState('');
 
   const run = (text) => {
     const value = String(text ?? '').trim();
@@ -38,6 +42,22 @@ export default function Ask({ lang }) {
   const askOne = (customer) => {
     feedback.tap();
     setResult({ kind: 'found', customer });
+  };
+
+  const verifyPhone = (event) => {
+    event.preventDefault();
+    feedback.tap();
+    const digits = String(phoneQuery || '').replace(/\D/g, '');
+    if (!digits) { setPhoneError(t(lang, 'balanceVerify.notFound')); setVerifiedCustomer(null); return; }
+    const match = customers.find((c) => String(c.phone || '').replace(/\D/g, '') === digits);
+    if (match) {
+      setVerifiedCustomer(match);
+      setPhoneError('');
+    } else {
+      setVerifiedCustomer(null);
+      setPhoneError(t(lang, 'balanceVerify.notFound'));
+      feedback.error();
+    }
   };
 
   return (
@@ -77,6 +97,9 @@ export default function Ask({ lang }) {
           <p className={`answer-card__amount num num--xl${result.customer.balance > 0 && result.customer.ageDays >= 30 ? ' text-overdue' : ''}`}>
             {rupees(Math.abs(result.customer.balance))}
           </p>
+          {events.some((e) => e.data?.customerId === result.customer.id && isDisputed(e.id)) ? (
+            <span className="disputed-chip"><ShieldAlert size={13} /> {t(lang, 'dispute.underDispute')}</span>
+          ) : null}
           <p className="muted">
             {result.customer.balance > 0
               ? t(lang, 'ask.balanceIs', { name: result.customer.name, amount: rupees(result.customer.balance) })
@@ -122,6 +145,39 @@ export default function Ask({ lang }) {
           </button>
         </div>
       ) : null}
+
+      <section className="balance-verify">
+        <h2><PhoneCall size={18} /> {t(lang, 'balanceVerify.title')}</h2>
+        <p className="small muted">{t(lang, 'balanceVerify.hint')}</p>
+        <form onSubmit={verifyPhone}>
+          <input
+            className="plain-input"
+            value={phoneQuery}
+            onChange={(e) => { setPhoneQuery(e.target.value); setVerifiedCustomer(null); setPhoneError(''); }}
+            placeholder={t(lang, 'balanceVerify.phone')}
+            aria-label={t(lang, 'balanceVerify.phone')}
+            inputMode="tel"
+            autoComplete="off"
+          />
+          <button type="submit" className="btn btn--primary btn--full"><PhoneCall size={18} /> {t(lang, 'balanceVerify.check')}</button>
+        </form>
+        {phoneError ? <p className="form-error" role="alert">{phoneError}</p> : null}
+        {verifiedCustomer ? (
+          <div className="answer-card answer-card--verified">
+            <span className="small muted">{t(lang, 'balanceVerify.verified', { name: verifiedCustomer.name })}</span>
+            <p className={`answer-card__amount num num--xl${verifiedCustomer.balance > 0 && verifiedCustomer.ageDays >= 30 ? ' text-overdue' : ''}`}>
+              {rupees(Math.abs(verifiedCustomer.balance))}
+            </p>
+            <p className="muted">
+              {verifiedCustomer.balance > 0
+                ? t(lang, 'ask.balanceIs', { name: verifiedCustomer.name, amount: rupees(verifiedCustomer.balance) })
+                : verifiedCustomer.balance < 0
+                  ? t(lang, 'ask.advance', { name: verifiedCustomer.name, amount: rupees(-verifiedCustomer.balance) })
+                  : t(lang, 'ask.noDues', { name: verifiedCustomer.name })}
+            </p>
+          </div>
+        ) : null}
+      </section>
 
       <section className="examples">
         <h2>{t(lang, 'ask.examplesTitle')}</h2>

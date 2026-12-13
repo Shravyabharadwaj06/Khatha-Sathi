@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Mic, Undo2, ChevronRight, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownLeft, NotebookPen
+  Mic, Undo2, ChevronRight, ShieldCheck, ShieldAlert, AlertTriangle, ArrowUpRight, ArrowDownLeft, NotebookPen
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -15,7 +15,7 @@ const MONEY = new Set(['credit', 'payment', 'writeoff']);
 export default function Home({ lang, onVoice, onManual }) {
   const {
     totals, ageing, events, customers, profileById, settings, setLanguage,
-    verify, undo, lockNow, notify
+    verify, undo, lockNow, notify, getOpenDisputes, isDisputed
   } = useApp();
   const [pendingUndo, setPendingUndo] = useState(null);
 
@@ -29,6 +29,7 @@ export default function Home({ lang, onVoice, onManual }) {
     [events]
   );
   const verified = useMemo(() => verify().ok, [verify, events]);
+  const disputes = getOpenDisputes();
   const nameFor = (customerId) => profileById.get(customerId)?.name || customerId || '';
 
   const confirmUndo = (event) => {
@@ -105,6 +106,19 @@ export default function Home({ lang, onVoice, onManual }) {
         )}
       </div>
 
+      {disputes.length ? (
+        <section className="dispute-banner">
+          <button type="button" className="dispute-banner__link" onClick={() => navigate('/disputes')} aria-label={t(lang, 'disputes.title')}>
+            <span className="dispute-banner__icon"><ShieldAlert size={20} /></span>
+            <span className="dispute-banner__main">
+              <strong>{t(lang, 'disputes.title')} · {disputes.length}</strong>
+              <span className="small muted">{t(lang, 'disputes.subtitle')}</span>
+            </span>
+            <ChevronRight size={19} />
+          </button>
+        </section>
+      ) : null}
+
       <section className="recent">
         <div className="section-head">
           <h2>{t(lang, 'home.recent')}</h2>
@@ -133,17 +147,19 @@ export default function Home({ lang, onVoice, onManual }) {
               const name = nameFor(event.data?.customerId);
               const isUndone = voided.has(event.id);
               const isCredit = event.type === 'credit';
+              const disputed = isDisputed(event.id);
               const label = event.type === 'credit'
                 ? t(lang, 'home.entryCredit')
                 : event.type === 'payment'
                   ? t(lang, 'home.entryPayment')
                   : t(lang, 'home.entryWriteoff');
               return (
-                <li key={event.id} className={`entry-row${isUndone ? ' is-undone' : ''}`}>
+                <li key={event.id} className={`entry-row${isUndone ? ' is-undone' : ''}${disputed ? ' is-disputed' : ''}`}>
                   <Avatar name={name} size={44} />
                   <div className="entry-row__main">
                     <strong>{name}</strong>
                     <span className="small muted">{label} · {dayLabel(event.at, lang, t)}</span>
+                    {disputed ? <span className="disputed-chip"><ShieldAlert size={12} /> {t(lang, 'dispute.underDispute')}</span> : null}
                   </div>
                   <div className={`entry-row__amount${isCredit ? '' : ' is-payment'}`}>
                     <span className="num">{isCredit ? '+' : '−'}{rupees(event.data?.amount)}</span>
