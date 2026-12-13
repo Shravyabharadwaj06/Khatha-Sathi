@@ -77,16 +77,22 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const pinRef = useRef(null); // in-memory only
+  // Persistence is async (WebCrypto + IDB). Serialize writes so an older snapshot can never
+  // land after a newer one and silently roll the ledger back.
+  const saveQueueRef = useRef(Promise.resolve());
 
-  // Every write reports failure instead of silently losing the latest entries.
-  const persistSnapshot = async (snapshot, pin = null) => {
-    try {
-      return await saveLedgerSnapshot(snapshot, { pin });
-    } catch (error) {
-      setStorageWarning(storageErrorKey(error));
-      return null;
-    }
-  };
+  // Serialize writes and report failures instead of silently losing the latest entries.
+  const persistSnapshot = useCallback((snapshot, pin = null) => {
+    const write = saveQueueRef.current
+      .catch(() => {})
+      .then(() => saveLedgerSnapshot(snapshot, { pin }))
+      .catch((error) => {
+        setStorageWarning(storageErrorKey(error));
+        return null;
+      });
+    saveQueueRef.current = write;
+    return write;
+  }, []);
 
   // Boot: load ledger (encrypted or plain)
   useEffect(() => {
@@ -344,7 +350,8 @@ export function AppProvider({ children }) {
   const lockNow = useCallback(() => {
     if (isPinSet(settings)) {
       setLocked(true);
-      // Drop in-memory ledger when locked so a wrong PIN cannot reveal readable data.
+      // Drop in-memory ledger and PIN when locked so a wrong PIN cannot reveal readable data.
+      pinRef.current = null;
       ledgerRef.current = null;
       setLedger(null);
       setVersion((v) => v + 1);
