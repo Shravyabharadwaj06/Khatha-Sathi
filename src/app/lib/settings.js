@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   micGranted: false,
   largeText: false,
   hotWords: [],
+  // Phase 13 — Learn Your Shop: [{ heard, meant, kind, targetId }] transcript fixes,
+  // applied before parsing. Shop preferences, like hotWords.
+  learnedCorrections: [],
   consentLog: [],
   // Phase 9 — trust layer
   receiptsEnabled: false,          // owner opt-in to receipts after a credit
