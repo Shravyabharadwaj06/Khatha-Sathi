@@ -199,10 +199,17 @@ export function createLedger({
     return { ...shop };
   }
 
-  /** Update a customer profile (name/phone/aliases). Profile data only; chain untouched. */
+  /**
+   * Update a customer profile (name/phone/aliases). Profile data only; chain untouched.
+   *
+   * Renaming keeps the previous name as an alias, so entries and voice commands that still
+   * use the old name keep resolving to this customer. The new normalized name is always an
+   * alias too, which is what the NLU matcher expects.
+   */
   function updateCustomer(id, patch = {}) {
     const customer = customerList.find((c) => c.id === id);
     if (!customer) throw new LedgerError('NO_CUSTOMER', `updateCustomer: unknown customer "${id}"`);
+    const previousName = customer.name;
     if (patch.name !== undefined) {
       const name = String(patch.name).trim().replace(/\s+/g, ' ').slice(0, 60);
       if (!name) throw new LedgerError('NO_NAME', 'updateCustomer: name is required');
@@ -225,7 +232,15 @@ export function createLedger({
         customer.aliases = [...new Set([...(customer.aliases || []), alias])];
       }
     }
-    const copy = { ...customer, aliases: [...(customer.aliases || [])] };
+
+    // Always keep the current normalized name, and never lose the name being replaced.
+    const norm = normName(customer.name);
+    const aliases = new Set([norm, ...(customer.aliases || [])]);
+    const prevNorm = normName(previousName);
+    if (prevNorm && prevNorm !== norm) aliases.add(prevNorm);
+    customer.aliases = [...aliases];
+
+    const copy = { ...customer, aliases: [...customer.aliases] };
     emit({ kind: 'customer', customer: copy });
     return copy;
   }
@@ -244,6 +259,7 @@ export function createLedger({
     if (!source) throw new LedgerError('NO_CUSTOMER', `mergeCustomers: unknown source "${fromId}"`);
     if (!target) throw new LedgerError('NO_CUSTOMER', `mergeCustomers: unknown target "${intoId}"`);
     if (source.mergedInto) throw new LedgerError('ALREADY_MERGED', `mergeCustomers: ${fromId} is already merged`);
+    if (target.mergedInto) throw new LedgerError('ALREADY_MERGED', `mergeCustomers: cannot merge into ${intoId}, it is already merged into ${target.mergedInto}`);
 
     const state = replay(log, { asOf: opts.at ?? now() });
     const moved = [];

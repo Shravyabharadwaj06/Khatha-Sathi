@@ -75,6 +75,17 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const pinRef = useRef(null); // in-memory only
+  // Persistence is async (WebCrypto + IDB). Serialize writes so an older snapshot can never
+  // land after a newer one and silently roll the ledger back.
+  const saveQueueRef = useRef(Promise.resolve());
+
+  const persist = useCallback((snapshot, pin = null) => {
+    saveQueueRef.current = saveQueueRef.current
+      .catch(() => {})
+      .then(() => saveLedgerSnapshot(snapshot, { pin }))
+      .catch(() => {});
+    return saveQueueRef.current;
+  }, []);
 
   // Boot: load ledger (encrypted or plain)
   useEffect(() => {
@@ -133,7 +144,7 @@ export function AppProvider({ children }) {
         ledgerRef.current = l;
         setLedger(l);
         // Migrate legacy localStorage to IDB
-        saveLedgerSnapshot(l.exportJSON(), {}).catch(() => {});
+        persist(l.exportJSON(), null);
       } catch {
         const l = makeLedger(emptySeed(settings.shopName), settings);
         if (cancelled) return;
@@ -154,7 +165,7 @@ export function AppProvider({ children }) {
         setVersion((v) => v + 1);
         if (!demo) {
           const pin = pinRef.current;
-          saveLedgerSnapshot(ledger.exportJSON(), { pin: pin || null }).catch(() => {});
+          persist(ledger.exportJSON(), pin || null);
         }
       }
     });
@@ -204,10 +215,10 @@ export function AppProvider({ children }) {
       const l = makeLedger(loaded?.data || emptySeed(next.shopName), next);
       ledgerRef.current = l;
       setLedger(l);
-      await saveLedgerSnapshot(l.exportJSON(), { pin: pin || null }).catch(() => {});
+      await persist(l.exportJSON(), pin || null);
     } else if (next?.shopName) {
       try { ledgerRef.current.updateShop({ name: next.shopName, language: next.language }); } catch { /* keep default */ }
-      if (!demo) await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin: pinRef.current || null }).catch(() => {});
+      if (!demo) await persist(ledgerRef.current.exportJSON(), pinRef.current || null);
     }
     setLocked(false);
     setNeedsPin(Boolean(next.pinHash));
@@ -303,10 +314,10 @@ export function AppProvider({ children }) {
         ledgerRef.current = l;
         setLedger(l);
         // If we loaded plain but PIN is now set, migrate to encrypted.
-        await saveLedgerSnapshot(l.exportJSON(), { pin }).catch(() => {});
+        await persist(l.exportJSON(), pin);
       } else {
         // ledger already in memory; just ensure encrypted persistence is active
-        await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+        await persist(ledgerRef.current.exportJSON(), pin);
       }
       setLocked(false);
       setNeedsPin(true);
@@ -322,7 +333,7 @@ export function AppProvider({ children }) {
     pinRef.current = pin;
     setSettings((prev) => ({ ...prev, pinHash }));
     if (ledgerRef.current) {
-      await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+      await persist(ledgerRef.current.exportJSON(), pin);
     }
     setNeedsPin(true);
     return true;
@@ -331,7 +342,8 @@ export function AppProvider({ children }) {
   const lockNow = useCallback(() => {
     if (isPinSet(settings)) {
       setLocked(true);
-      // Drop in-memory ledger when locked so a wrong PIN cannot reveal readable data.
+      // Drop in-memory ledger and PIN when locked so a wrong PIN cannot reveal readable data.
+      pinRef.current = null;
       ledgerRef.current = null;
       setLedger(null);
       setVersion((v) => v + 1);
