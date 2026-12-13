@@ -1,59 +1,65 @@
 /* ==========================================================================
-   Khatha-Sathi design tokens — v1 (Phase 2)
-   Warm, paper-like, readable at arm's length under a shop light.
+   Khatha-Sathi design tokens — v2 (Chotu design)
+   The supplied Chotu front-end palette: cream paper, deep plum ink, brand
+   purple primary, lavender tints, cherry reserved for risk.
    Load this before any component CSS. No colour is used outside these names.
 
    Rules that the tokens enforce:
    - red (--red-*) is ONLY for overdue or disputed. Never "delete", never "error"
      (errors use ink + icon, because red must keep meaning money risk).
-   - saffron (--saffron-*) is ONLY the mic / listening state. It must stay rare.
-   - green is ownership: primary action, confirmed state, money in.
+   - tangerine (--saffron-*) is the warm accent (mic icon in heroes); the
+     solid mic/orb fills are brand purple gradients.
+   - purple is ownership: primary action, confirmed state, money in.
+   (Token names predate the retheme and are kept so screens restyle in place.)
    ========================================================================== */
 
 :root {
-  /* ---- surfaces: warm off-white, like the paper khata ------------------- */
-  --bg:              #FAF7F0;   /* app background */
+  /* ---- surfaces: cream, like the Chotu front-end ------------------------- */
+  --bg:              #FFFEF7;   /* app background */
   --surface:         #FFFFFF;   /* cards, sheets */
-  --surface-sunk:    #F2EDE2;   /* inputs, chips, pressed rows */
-  --surface-ink:     #17231E;   /* dark panel (balance hero) */
-  --tint-green:      #E7F0E9;
-  --tint-saffron:    #FBEBD3;
-  --tint-red:        #FBE6E3;
+  --surface-sunk:    #F3EEFC;   /* inputs, chips, pressed rows (lavender tint) */
+  --surface-ink:     #30213D;   /* dark plum panel (balance hero) */
+  --tint-green:      #EFE9FB;
+  --tint-saffron:    #FFE9D6;
+  --tint-red:        #FDECEF;
 
   /* ---- ink ------------------------------------------------------------- */
-  --ink:             #17231E;   /* primary text, 12.9:1 on --bg */
-  --ink-soft:        #4E5F55;   /* secondary text, 7.0:1 */
-  --ink-faint:       #78877D;   /* hints only, never body copy */
-  --ink-invert:      #F7F4EC;
-  --ink-invert-soft: #C9D5CD;
+  --ink:             #30213D;   /* primary text */
+  --ink-soft:        #655C6D;   /* secondary text */
+  --ink-faint:       #9A8FA8;   /* hints only, never body copy */
+  --ink-invert:      #FFFEF7;
+  --ink-invert-soft: #DCCBFA;
 
   /* ---- lines ----------------------------------------------------------- */
-  --line:            #E3DCCD;
-  --line-strong:     #CFC6B2;
-  --line-invert:     #2C4036;
+  --line:            #E9E2F2;
+  --line-strong:     #D5CBE8;
+  --line-invert:     #4A3A5E;
 
-  /* ---- green: primary / confirmed / money in --------------------------- */
-  --green-900:       #0E3A2B;
-  --green-700:       #175C43;   /* primary button, links, focus */
-  --green-600:       #1E6B4F;   /* hover */
-  --green-500:       #2E7D5B;
-  --green-200:       #B9D3C3;
+  /* ---- purple scale (token names kept from v1 green scale) -------------- */
+  --green-900:       #30213D;
+  --green-700:       #7952D5;   /* primary button, links, focus */
+  --green-600:       #6540BE;   /* hover */
+  --green-500:       #8F6BE0;
+  --green-200:       #DCCBFA;
 
-  /* ---- saffron: mic (solid) + "needs a human decision" (tint) ----------- */
-  --saffron-700:     #A9610B;
-  --saffron-600:     #C2760F;   /* mic ring, waveform */
-  --saffron-500:     #E08A1E;   /* mic fill */
-  --saffron-200:     #F6D9A9;
+  /* ---- tangerine accent (token names kept from v1 saffron scale) --------- */
+  --saffron-700:     #D96A26;
+  --saffron-600:     #F97E35;   /* waveform, warm icon */
+  --saffron-500:     #FF8B45;   /* warm accent fill */
+  --saffron-200:     #FFE0C7;
 
-  /* ---- red: overdue / disputed only ------------------------------------ */
-  --red-700:         #8C1D18;
-  --red-600:         #B3261E;
-  --red-200:         #EBB6B1;
+  /* ---- cherry: overdue / disputed only ----------------------------------- */
+  --red-700:         #A12B3B;
+  --red-600:         #E94355;
+  --red-200:         #F8DDE5;
 
   /* ---- type ------------------------------------------------------------ */
-  /* One family covers Latin, Kannada and Devanagari so mixed lines align. */
-  --font-sans: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari",
+  /* Inter for Latin with Noto fallbacks for Kannada/Devanagari; Space
+     Grotesk display face for headings (Chotu front-end pairing). */
+  --font-sans: "Inter", "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari",
                "Nirmala UI", "Tunga", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Noto Sans", "Noto Sans Kannada",
+               "Noto Sans Devanagari", system-ui, sans-serif;
 
   --text-xs:   0.75rem;   /* 12 — labels, timestamps */
   --text-sm:   0.875rem;  /* 14 — captions, metadata */
@@ -90,9 +96,9 @@
   --radius-pill: 999px;
 
   /* ---- depth (soft, paper-like; never a hard drop shadow) --------------- */
-  --shadow-card:  0 1px 2px #17231E0A, 0 8px 24px #17231E0D;
-  --shadow-sheet: 0 -8px 32px #17231E1A;
-  --shadow-mic:   0 10px 28px #E08A1E40;
+  --shadow-card:  0 1px 2px #30213D0A, 0 8px 24px #30213D0D;
+  --shadow-sheet: 0 -8px 32px #30213D1A;
+  --shadow-mic:   0 10px 28px #7952D540;
 
   /* ---- targets & motion ------------------------------------------------ */
   --tap-min: 48px;
