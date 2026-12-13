@@ -37,10 +37,25 @@ import Statement from './screens/Statement.jsx';
 import BahiImport from './screens/BahiImport.jsx';
 import Suppliers from './screens/Suppliers.jsx';
 import { parseSupplierCommand } from './lib/supplier.js';
+import { parseManagementVoiceCommand, SENSITIVE_VOICE_MANAGEMENT } from './lib/voiceManagement.js';
 import { parsePromiseCommand } from './lib/collections.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
+
+function downloadTextFile(filename, content, type) {
+  try {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch { /* browser download unavailable */ }
+}
 
 export default function App() {
   const app = useApp();
@@ -456,6 +471,73 @@ export default function App() {
     }
   };
 
+  const executeVoiceManagement = (action, language) => {
+    try {
+      if (action.kind === 'export_backup') {
+        downloadTextFile('khatha-sathi-backup.json', JSON.stringify(app.exportJSON(), null, 2), 'application/json');
+      } else if (action.kind === 'export_csv') {
+        downloadTextFile('khatha-sathi.csv', app.toCSV(), 'text/csv;charset=utf-8');
+      } else if (action.kind === 'anonymize_customer') {
+        const customer = findCustomerByName(action.customerName || '', customers);
+        if (!customer) {
+          const message = t(language, 'customers.noMatch');
+          setFlow({ mode: 'voice', state: 'error', transcript: '', error: message });
+          feedback.error();
+          speakText(message, language).catch(() => {});
+          return;
+        }
+        app.anonymizeCustomer(customer.id);
+        feedback.success();
+        notify(t(language, 'voice.anonymized'), 'ok');
+        speakText(t(language, 'voice.anonymized'), language).catch(() => {});
+        setFlow(IDLE);
+        return;
+      } else if (action.kind === 'open_statement') {
+        const customer = findCustomerByName(action.customerName || '', customers);
+        if (!customer) {
+          const message = t(language, 'customers.noMatch');
+          setFlow({ mode: 'voice', state: 'error', transcript: '', error: message });
+          feedback.error();
+          speakText(message, language).catch(() => {});
+          return;
+        }
+        setFlow(IDLE);
+        navigate(`/statement/${encodeURIComponent(customer.id)}`);
+        speakText(customer.name, language).catch(() => {});
+        return;
+      } else if (action.kind === 'open_audit') {
+        setFlow(IDLE);
+        navigate('/audit');
+        return;
+      } else if (action.kind === 'open_reports') {
+        setFlow(IDLE);
+        navigate('/reports');
+        return;
+      } else {
+        return;
+      }
+      feedback.success();
+      notify(t(language, 'voice.managementDone'), 'ok');
+      speakText(t(language, 'voice.managementDone'), language).catch(() => {});
+      setFlow(IDLE);
+    } catch {
+      feedback.error();
+      notify(t(language, 'voice.error'), 'error');
+    }
+  };
+
+  const handleVoiceManagementCommand = (value, language) => {
+    const action = parseManagementVoiceCommand(value);
+    if (!action) return false;
+    if (SENSITIVE_VOICE_MANAGEMENT.includes(action.kind) && settings.pinHash) {
+      setPinGate({ language, kind: 'management', action });
+      setFlow(IDLE);
+      return true;
+    }
+    executeVoiceManagement(action, language);
+    return true;
+  };
+
   const handleVoiceCustomerCommand = (value, language) => {
     const raw = String(value || '').trim();
     const lower = raw.toLowerCase();
@@ -598,6 +680,7 @@ export default function App() {
     setFlow({ mode: 'voice', state: 'thinking', transcript: value, error: '' });
 
     if (handleVoiceCustomerCommand(value, language)) return;
+    if (handleVoiceManagementCommand(value, language)) return;
 
     // Collections: a spoken "kal dunga" becomes a tracked promise, not a balance edit.
     const promise = parsePromiseCommand(value, customers, { now: Date.now() });
@@ -623,11 +706,13 @@ export default function App() {
         append('promise', { customerId: customer.id, amount, dueAt: promise.dueAt });
         clarifyCtxRef.current = null;
         feedback.success();
-        notify(t(language, 'collections.promiseSaved', {
+        const savedMessage = t(language, 'collections.promiseSaved', {
           name: customer.name,
           amount: rupees(amount),
           date: new Intl.DateTimeFormat(language === 'kn' ? 'kn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(new Date(promise.dueAt))
-        }), 'ok');
+        });
+        notify(savedMessage, 'ok');
+        speakText(savedMessage, language).catch(() => {});
         setFlow(IDLE);
         return;
       } catch {
@@ -654,6 +739,10 @@ export default function App() {
         clarifyCtxRef.current = null;
         feedback.success();
         notify(t(language, 'khata.saved'), 'ok');
+        speakText(t(language, 'voice.supplierSaved', {
+          name: supplierName,
+          amount: rupees(supplierCmd.amount)
+        }), language).catch(() => {});
         setFlow(IDLE);
         navigate(`/khata/${encodeURIComponent(supplierCmd.supplierId)}`);
         return;
@@ -1097,9 +1186,10 @@ export default function App() {
           title={t(pinGate.language, pinGate.kind === 'staff' ? 'pin.staffTitle' : 'pin.sensitive')}
           onClose={() => setPinGate(null)}
           onSuccess={() => {
-            const { language, draft } = pinGate;
+            const { language, draft, action } = pinGate;
             setPinGate(null);
-            performCommit(draft, { language });
+            if (action) executeVoiceManagement(action, language);
+            else performCommit(draft, { language });
           }}
         />
       ) : null}

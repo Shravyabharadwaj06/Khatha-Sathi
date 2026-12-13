@@ -246,6 +246,25 @@ export function createLedger({
   }
 
   /**
+   * Privacy request: anonymize a customer profile in place.
+   * The append-only money history and balances are preserved (the shop still needs
+   * the totals), but identifying profile data — name, phone, aliases — is removed.
+   * Event bytes (including any spoken transcript text) are never rewritten.
+   */
+  function anonymizeCustomer(id) {
+    const customer = customerList.find((c) => c.id === id);
+    if (!customer) throw new LedgerError('NO_CUSTOMER', `anonymizeCustomer: unknown customer "${id}"`);
+    const suffix = String(id).replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase() || 'XXXX';
+    customer.name = `Anonymous customer ${suffix}`;
+    customer.aliases = [normName(customer.name)];
+    customer.phone = null;
+    customer.anonymizedAt = now();
+    const copy = { ...customer, aliases: [...customer.aliases] };
+    emit({ kind: 'customer', customer: copy });
+    return copy;
+  }
+
+  /**
    * Merge source customer into target. Append-only: live money events belonging to source
    * are corrected to point at target (auditable). Profile names/aliases/phone are merged;
    * source is marked mergedInto. No event bytes are rewritten.
@@ -399,6 +418,7 @@ export function createLedger({
     appendSupplier,
     addCustomer,
     updateCustomer,
+    anonymizeCustomer,
     mergeCustomers,
     updateShop,
 

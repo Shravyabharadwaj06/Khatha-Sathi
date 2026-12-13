@@ -254,6 +254,7 @@ export function AppProvider({ children }) {
   const undo = useCallback((eventId, reason = 'Undo from the app') => ledgerRef.current.append('undo', { targetId: eventId, reason }), []);
   const addCustomer = useCallback((payload) => ledgerRef.current.addCustomer(payload), []);
   const updateCustomer = useCallback((id, patch) => ledgerRef.current.updateCustomer(id, patch), []);
+  const anonymizeCustomer = useCallback((id) => ledgerRef.current.anonymizeCustomer(id), []);
   const mergeCustomers = useCallback((payload) => ledgerRef.current.mergeCustomers(payload), []);
   const verify = useCallback(() => (ledgerRef.current ? ledgerRef.current.verify() : { ok: true, shop: { checked: 0 }, suppliers: { checked: 0 } }), []);
   const exportJSON = useCallback(() => (ledgerRef.current ? ledgerRef.current.exportJSON() : emptySeed(settings.shopName)), [settings.shopName]);
@@ -389,6 +390,7 @@ export function AppProvider({ children }) {
     undo,
     addCustomer,
     updateCustomer,
+    anonymizeCustomer,
     mergeCustomers,
     verify,
     exportJSON,
