@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from './store.jsx';
 import { useRoute, navigate } from './lib/router.js';
 import { t } from './lib/i18n.js';
@@ -26,6 +26,10 @@ import SettingsScreen from './screens/Settings.jsx';
 import Chotu from './screens/Chotu.jsx';
 import ChotuWake from './components/ChotuWake.jsx';
 import ChotuOrb from './components/ChotuOrb.jsx';
+import ReminderCall from './components/ReminderCall.jsx';
+import {
+  dueReminders, manualReminder, reminderKey, isSnoozed, saveSnooze, snoozeUntil, showReminderNotification
+} from './lib/reminders.js';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -70,6 +74,55 @@ export default function App() {
     window.__ksVoiceActive = active;
     window.dispatchEvent(new CustomEvent('khatha:voice-state', { detail: { active } }));
   }, [flow.mode]);
+
+  // Reminder calls: when a promise falls due / breaks or a balance is long
+  // overdue, Chotu "calls" inside the app and speaks the reminder. Checked
+  // on open and every minute; snoozed/dismissed reminders stay quiet.
+  const [activeCall, setActiveCall] = useState(null);
+  const notifiedRef = useRef(new Set());
+
+  const handleCustomerRemind = useCallback((customer) => {
+    const reminder = manualReminder(customer);
+    if (reminder) setActiveCall({ reminder, mode: 'outbound' });
+  }, []);
+
+  const handleTestReminderCall = useCallback(() => {
+    const due = dueReminders({ customers, events: allEvents });
+    const first = due[0] || manualReminder([...customers].filter((c) => (c.balance || 0) > 0).sort((a, b) => b.balance - a.balance)[0]);
+    if (first) setActiveCall({ reminder: first, mode: 'incoming' });
+  }, [customers, allEvents]);
+
+  const handleCallDone = useCallback((reminder) => {
+    saveSnooze(reminderKey(reminder), Date.now() + 24 * 60 * 60 * 1000);
+    setActiveCall(null);
+  }, []);
+
+  const handleCallSnooze = useCallback((reminder) => {
+    saveSnooze(reminderKey(reminder), snoozeUntil());
+    setActiveCall(null);
+  }, []);
+
+  useEffect(() => {
+    if (!settings.reminderCallsEnabled || locked || !ready) return undefined;
+    const check = () => {
+      if (flowRef.current.mode !== 'idle') return;
+      const due = dueReminders({ customers, events: allEvents })
+        .filter((reminder) => !isSnoozed(reminderKey(reminder)));
+      if (!due.length) return;
+      const first = due[0];
+      if (settings.reminderNotifications) {
+        const key = reminderKey(first);
+        if (!notifiedRef.current.has(key)) {
+          notifiedRef.current.add(key);
+          showReminderNotification(first, lang).catch(() => {});
+        }
+      }
+      setActiveCall((current) => current || { reminder: first, mode: 'incoming' });
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, [settings.reminderCallsEnabled, settings.reminderNotifications, locked, ready, customers, allEvents, lang]);
 
   const [readback, setReadback] = useState(null);
   const [pinGate, setPinGate] = useState(null);
@@ -1060,6 +1113,7 @@ export default function App() {
             lang={lang}
             onVoice={() => startVoice()}
             onManual={openManual}
+            onRemindCall={handleCustomerRemind}
           />
         ) : null}
         {route.name === 'ask' ? <Ask lang={lang} /> : null}
@@ -1069,7 +1123,7 @@ export default function App() {
         {route.name === 'statement' ? <Statement param={route.param} lang={lang} /> : null}
         {route.name === 'bahi' ? <BahiImport lang={lang} /> : null}
         {route.name === 'khata' ? <Suppliers param={route.param} lang={lang} /> : null}
-        {route.name === 'settings' ? <SettingsScreen lang={lang} /> : null}
+        {route.name === 'settings' ? <SettingsScreen lang={lang} onTestReminderCall={handleTestReminderCall} /> : null}
         {route.name === 'chotu' ? <Chotu lang={lang} /> : null}
       </main>
 
@@ -1088,6 +1142,17 @@ export default function App() {
             onCancel={() => setFlow(IDLE)}
           />
         </div>
+      ) : null}
+
+      {activeCall ? (
+        <ReminderCall
+          reminder={activeCall.reminder}
+          mode={activeCall.mode}
+          lang={lang}
+          onDone={handleCallDone}
+          onSnooze={handleCallSnooze}
+          onClose={() => setActiveCall(null)}
+        />
       ) : null}
 
       {flow.mode === 'voice' ? (

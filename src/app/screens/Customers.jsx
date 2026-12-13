@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen, ShieldAlert, FileText
+  ArrowLeft, Plus, Search, Phone, Mic, ArrowUpRight, ArrowDownLeft, ChevronRight, X, UserPlus, NotebookPen, ShieldAlert, FileText, PhoneCall
 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
@@ -205,7 +205,7 @@ function EditCustomerSheet({ lang, customer, customers, onClose }) {
   );
 }
 
-function CustomerDetail({ customer, lang, onVoice, onManual }) {
+function CustomerDetail({ customer, lang, onVoice, onManual, onRemindCall }) {
   const { ledger, version, events, customers, isDisputed, disputeEvent, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const [creditCheckOpen, setCreditCheckOpen] = useState(false);
@@ -285,6 +285,11 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
         <button type="button" className="btn btn--secondary" onClick={() => { feedback.tap(); onManual(customer, 'payment'); }}>
           <ArrowDownLeft size={19} /> {t(lang, 'customers.manualRepayment')}
         </button>
+        {onRemindCall ? (
+          <button type="button" className="btn btn--ghost" onClick={() => { feedback.tap(); onRemindCall(customer); }}>
+            <PhoneCall size={19} /> {t(lang, 'customers.remindCall')}
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn--ghost"
@@ -396,7 +401,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
   );
 }
 
-export default function Customers({ param, lang, onVoice, onManual }) {
+export default function Customers({ param, lang, onVoice, onManual, onRemindCall }) {
   const { customers } = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -432,7 +437,7 @@ export default function Customers({ param, lang, onVoice, onManual }) {
         </div>
       );
     }
-    return <CustomerDetail customer={selected} lang={lang} onVoice={onVoice} onManual={onManual} />;
+    return <CustomerDetail customer={selected} lang={lang} onVoice={onVoice} onManual={onManual} onRemindCall={onRemindCall} />;
   }
 
   return (

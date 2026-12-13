@@ -2706,3 +2706,81 @@ h1, h2, h3, .shop-id__name {
 
 .onboarding-flow .btn--primary,
 .lock-screen .btn--primary { box-shadow: 0 8px 20px rgba(121, 82, 213, 0.35); }
+
+/* Reminder voice call (incoming due-reminder / outbound customer call) */
+.reminder-call {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: linear-gradient(160deg, rgba(48, 33, 61, 0.94), rgba(93, 62, 201, 0.94));
+  animation: chotu-panel-in 220ms ease-out;
+}
+.reminder-call__card {
+  position: relative;
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--ink-invert);
+  gap: var(--space-2);
+}
+.reminder-call__close {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  color: var(--ink-invert);
+  background: rgba(255, 255, 255, 0.14);
+}
+.reminder-call__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-invert-soft);
+}
+.reminder-call__avatar { position: relative; margin: var(--space-3) 0 var(--space-1); }
+.reminder-call__ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px solid rgba(220, 203, 250, 0.65);
+  animation: nav-pulse 1.8s var(--ease) infinite;
+  pointer-events: none;
+}
+.reminder-call__name { margin: var(--space-2) 0 0; color: var(--ink-invert); }
+.reminder-call__amount { margin: 0; font-size: var(--num-xl); font-weight: var(--weight-heavy); color: #fff; }
+.reminder-call__due { margin: 0; color: var(--ink-invert-soft); font-weight: var(--weight-medium); }
+.reminder-call__bars { display: flex; gap: 5px; align-items: flex-end; height: 28px; margin: var(--space-3) 0 var(--space-1); }
+.reminder-call__bars i {
+  width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #DCCBFA, #7952D5);
+  animation: reminder-bars 1s ease-in-out infinite;
+}
+.reminder-call__bars i:nth-child(1) { height: 12px; animation-delay: 0s; }
+.reminder-call__bars i:nth-child(2) { height: 24px; animation-delay: 0.12s; }
+.reminder-call__bars i:nth-child(3) { height: 16px; animation-delay: 0.24s; }
+.reminder-call__bars i:nth-child(4) { height: 26px; animation-delay: 0.36s; }
+.reminder-call__bars i:nth-child(5) { height: 10px; animation-delay: 0.48s; }
+@keyframes reminder-bars {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.15); }
+}
+.reminder-call__speech { max-width: 320px; color: var(--ink-invert-soft); margin: 0; }
+.reminder-call__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reminder-call__bars i, .reminder-call__ring { animation: none; }
+}

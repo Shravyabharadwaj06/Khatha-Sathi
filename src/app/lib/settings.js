@@ -35,7 +35,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   chotuEndpoint: 'http://127.0.0.1:8790',
   chotuWakeEnabled: true,           // “Hey Chotu” wakes the orb on any page; off in Settings
   chotuWakeMode: 'browser',         // 'browser' (Web Speech) | 'local' (offline model on the Chotu service)
-  chotuVoiceLock: false             // verify the owner’s voice before commands
+  chotuVoiceLock: false,            // verify the owner’s voice before commands
+  // Reminder calls & notifications (voice-call style due reminders)
+  reminderCallsEnabled: true,       // speak a due-reminder call in the app
+  reminderNotifications: false      // browser notifications need a permission tap in Settings
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
