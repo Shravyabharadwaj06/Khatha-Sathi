@@ -337,6 +337,20 @@ test('only a confirmed entry can become a ledger event', async () => {
   assert.throws(() => toLedgerInput({ action: 'confirm', type: 'undo' }), /targetId/);
 });
 
+test('item notes survive parse and the ledger bridge', async () => {
+  const customers = [{ id: 'c_ramesh', name: 'Ramesh', aliases: ['ramesh'] }];
+  const parsed = await parseEntry('Ramesh ka teen sau chalis udhaar for atta and tel', { customers, now: T0 });
+  assert.deepEqual(parsed.items, ['atta', 'tel']);
+
+  const input = toLedgerInput(parsed);
+  assert.deepEqual(input.data.items, ['atta', 'tel']);
+
+  const ledger = createLedger({ customers });
+  const event = ledger.append(input.type, input.data);
+  assert.deepEqual(event.data.items, ['atta', 'tel']);
+  assert.equal(ledger.getBalances()[0].balance, 340);
+});
+
 /* ------------------------------------------------------------------ test set */
 
 test('text test set: ≥95% customer + amount accuracy across hi/kn/en', async () => {

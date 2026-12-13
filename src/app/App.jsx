@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from './store.jsx';
 import { useRoute, navigate } from './lib/router.js';
 import { t } from './lib/i18n.js';
-import { buildDraft, findCustomerByName } from './lib/draft.js';
+import { buildDraft, findCustomerByName, draftFromConfirmPayload } from './lib/draft.js';
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
 import {
@@ -34,27 +34,6 @@ import Toast from './components/Toast.jsx';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
-
-function draftFromPayload(payload, customers) {
-  const existing = payload.customerId ? customers.find((c) => c.id === payload.customerId) : null;
-  return {
-    type: payload.type,
-    hasIntent: true,
-    unsupported: false,
-    customer: existing
-      ? { id: existing.id, name: existing.name, isNew: false }
-      : payload.newCustomerName
-        ? { id: null, name: payload.newCustomerName, isNew: true }
-        : null,
-    isNewCustomer: Boolean(!existing && payload.newCustomerName),
-    amount: payload.amount,
-    amountOptions: [],
-    note: payload.note || null,
-    needs: [],
-    confidence: 1,
-    transcript: payload.transcript || ''
-  };
-}
 
 export default function App() {
   const app = useApp();
@@ -224,6 +203,7 @@ export default function App() {
       const data = { customerId, amount: draft.amount, source: 'voice' };
       if (draft.type === 'writeoff') data.reason = draft.note || 'Spoken write-off';
       else if (draft.note) data.note = draft.note;
+      if (draft.items?.length) data.items = draft.items;
       if (draft.transcript) data.transcript = draft.transcript;
 
       const event = append(draft.type, data);
@@ -833,6 +813,8 @@ export default function App() {
         isNewCustomer: false,
         amount: null,
         amountOptions: [],
+        note: null,
+        items: [],
         needs: ['amount', ...(customer ? [] : ['customer'])],
         confidence: 1,
         transcript: ''
@@ -841,7 +823,7 @@ export default function App() {
   };
 
   const handleConfirm = (payload) => {
-    commitDraft(draftFromPayload(payload, customers), { language: lang });
+    commitDraft(draftFromConfirmPayload(payload, customers), { language: lang });
   };
 
   const finishOnboarding = (patch) => {
