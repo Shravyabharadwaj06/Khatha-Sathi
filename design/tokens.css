@@ -1,64 +1,65 @@
 /* ==========================================================================
-   Khatha-Sathi design tokens — v2 (Chotu design)
-   The supplied Chotu front-end palette: cream paper, deep plum ink, brand
-   purple primary, lavender tints, cherry reserved for risk.
+   Khatha-Sathi design tokens — v3 (shop signboard)
+   Painted Indian shop signs + the red bahi-khata: flat Neel, Haldi, Bahi
+   red, Tulsi green on chuna white. No gradients-as-decoration, no glass.
    Load this before any component CSS. No colour is used outside these names.
 
    Rules that the tokens enforce:
-   - red (--red-*) is ONLY for overdue or disputed. Never "delete", never "error"
-     (errors use ink + icon, because red must keep meaning money risk).
-   - tangerine (--saffron-*) is the warm accent (mic icon in heroes); the
-     solid mic/orb fills are brand purple gradients.
-   - purple is ownership: primary action, confirmed state, money in.
+   - Bahi red (--red-*) is udhaar + overdue/disputed risk. Never "delete".
+   - Haldi (--saffron-*) is Chotu/mic/wake only. It must stay rare and loud.
+   - Neel is ownership: headers, primary actions, confirmed state.
+   - Tulsi green is payments only.
    (Token names predate the retheme and are kept so screens restyle in place.)
    ========================================================================== */
 
 :root {
-  /* ---- surfaces: cream, like the Chotu front-end ------------------------- */
-  --bg:              #FFFEF7;   /* app background */
+  /* ---- surfaces: chuna white -------------------------------------------- */
+  --bg:              #F6F8FB;   /* app background */
   --surface:         #FFFFFF;   /* cards, sheets */
-  --surface-sunk:    #F3EEFC;   /* inputs, chips, pressed rows (lavender tint) */
-  --surface-ink:     #30213D;   /* dark plum panel (balance hero) */
-  --tint-green:      #EFE9FB;
-  --tint-saffron:    #FFE9D6;
-  --tint-red:        #FDECEF;
+  --surface-sunk:    #EDF0F7;   /* inputs, chips, pressed rows */
+  --surface-ink:     #1B2A6B;   /* neel panel (balance hero) */
+  --tint-green:      #E2F2E9;
+  --tint-saffron:    #FDF3D3;
+  --tint-red:        #FBE9EB;
 
-  /* ---- ink ------------------------------------------------------------- */
-  --ink:             #30213D;   /* primary text */
-  --ink-soft:        #655C6D;   /* secondary text */
-  --ink-faint:       #9A8FA8;   /* hints only, never body copy */
-  --ink-invert:      #FFFEF7;
-  --ink-invert-soft: #DCCBFA;
+  /* ---- ink: syahi --------------------------------------------------------- */
+  --ink:             #141A33;   /* primary text */
+  --ink-soft:        #4A5170;   /* secondary text */
+  --ink-faint:       #8A90A8;   /* hints only, never body copy */
+  --ink-invert:      #F6F8FB;
+  --ink-invert-soft: #C7CEEA;
 
   /* ---- lines ----------------------------------------------------------- */
-  --line:            #E9E2F2;
-  --line-strong:     #D5CBE8;
-  --line-invert:     #4A3A5E;
+  --line:            #D9DEEE;
+  --line-strong:     #B9C1DC;
+  --line-invert:     #34488F;
 
-  /* ---- purple scale (token names kept from v1 green scale) -------------- */
-  --green-900:       #30213D;
-  --green-700:       #7952D5;   /* primary button, links, focus */
-  --green-600:       #6540BE;   /* hover */
-  --green-500:       #8F6BE0;
-  --green-200:       #DCCBFA;
+  /* ---- neel scale (token names kept from v1 green scale) ------------------ */
+  --green-900:       #141A33;
+  --green-700:       #1B2A6B;   /* primary button, links, focus */
+  --green-600:       #24377F;   /* hover */
+  --green-500:       #34488F;
+  --green-200:       #C7CEEA;
 
-  /* ---- tangerine accent (token names kept from v1 saffron scale) --------- */
-  --saffron-700:     #D96A26;
-  --saffron-600:     #F97E35;   /* waveform, warm icon */
-  --saffron-500:     #FF8B45;   /* warm accent fill */
-  --saffron-200:     #FFE0C7;
+  /* ---- haldi scale (token names kept from v1 saffron scale) ---------------- */
+  --saffron-700:     #9A6E00;   /* haldi text on light (contrast) */
+  --saffron-600:     #D99E04;   /* waveform, warm icon */
+  --saffron-500:     #F2B705;   /* haldi fill: mic, Chotu orb, wake */
+  --saffron-200:     #FCE9B8;
 
-  /* ---- cherry: overdue / disputed only ----------------------------------- */
-  --red-700:         #A12B3B;
-  --red-600:         #E94355;
-  --red-200:         #F8DDE5;
+  /* ---- bahi red: udhaar + overdue/disputed only ---------------------------- */
+  --red-700:         #8F1B26;
+  --red-600:         #B3202E;
+  --red-200:         #F6D5D9;
 
-  /* ---- type ------------------------------------------------------------ */
-  /* Inter for Latin with Noto fallbacks for Kannada/Devanagari; Space
-     Grotesk display face for headings (Chotu front-end pairing). */
-  --font-sans: "Inter", "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari",
+  /* ---- tulsi: payments only ----------------------------------------------- */
+  --tulsi:           #1F7A4D;
+  --tulsi-tint:      #E2F2E9;
+
+  /* ---- type: signboard pairing, self-hosted via @fontsource --------------- */
+  --font-sans: "Mukta", "Noto Sans Kannada", "Noto Sans Devanagari",
                "Nirmala UI", "Tunga", system-ui, -apple-system, sans-serif;
-  --font-display: "Space Grotesk", "Inter", "Noto Sans", "Noto Sans Kannada",
+  --font-display: "Baloo 2", "Baloo Tamma 2", "Mukta", "Noto Sans Kannada",
                "Noto Sans Devanagari", system-ui, sans-serif;
 
   --text-xs:   0.75rem;   /* 12 — labels, timestamps */
@@ -96,9 +97,9 @@
   --radius-pill: 999px;
 
   /* ---- depth (soft, paper-like; never a hard drop shadow) --------------- */
-  --shadow-card:  0 1px 2px #30213D0A, 0 8px 24px #30213D0D;
-  --shadow-sheet: 0 -8px 32px #30213D1A;
-  --shadow-mic:   0 10px 28px #7952D540;
+  --shadow-card:  0 1px 2px #141A330A, 0 8px 24px #141A330D;
+  --shadow-sheet: 0 -8px 32px #141A331A;
+  --shadow-mic:   0 10px 28px #F2B70559;
 
   /* ---- targets & motion ------------------------------------------------ */
   --tap-min: 48px;

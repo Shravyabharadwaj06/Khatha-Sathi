@@ -1,5 +1,18 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
+// Self-hosted signboard type (offline-safe), same faces as the app.
+import "@fontsource/baloo-2/600.css";
+import "@fontsource/baloo-2/700.css";
+import "@fontsource/baloo-2/800.css";
+import "@fontsource/baloo-tamma-2/600.css";
+import "@fontsource/baloo-tamma-2/700.css";
+import "@fontsource/baloo-tamma-2/800.css";
+import "@fontsource/mukta/400.css";
+import "@fontsource/mukta/600.css";
+import "@fontsource/mukta/700.css";
+import "@fontsource/noto-sans-kannada/400.css";
+import "@fontsource/noto-sans-kannada/600.css";
+import "@fontsource/noto-sans-kannada/700.css";
 import Landing from "./Landing.jsx";
 import Setup from "./Setup.jsx";
 import "./landing.css";
