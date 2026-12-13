@@ -71,6 +71,7 @@ Phase 3; the prototype is the reference, not `src/`.
 | 12 — Chotu local companion | [17-chotu-local.md](17-chotu-local.md), `services/chotu/`, `src/app/screens/Chotu.jsx` | implemented; wake phrase uses the browser speech service while the app is open |
 | 13 — Credit intelligence | [18-credit-intelligence.md](18-credit-intelligence.md), `src/app/lib/credit.js`, `backend/` | done; JS↔Python parity checked, native-speaker check of settlement wording remains |
 | 14 — Reminder calls & notifications | [19-reminder-calls.md](19-reminder-calls.md), `src/app/lib/reminders.js`, `src/app/components/ReminderCall.jsx` | done (in-app voice calls + browser notifications; real telephony/Web Push sending needs a backend) |
+| 15 — Offline, sync & pilot hardening | [20-offline-sync-pilot.md](20-offline-sync-pilot.md), `src/app/lib/sync.js`, `src/app/lib/pilot.js` | done (pending-write indicator, offline self-check, append-only sync merge, pilot metrics; airplane-mode pass, recordings, interviews & pilot remain human tasks) |
 
 `npm test` covers all layers. `npm run build` emits the app shell plus the developer ledger
 inspector (`dist/ledger.html`, `noindex`, intentionally not linked in the shopkeeper UI).
