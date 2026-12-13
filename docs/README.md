@@ -63,8 +63,23 @@ Phase 3; the prototype is the reference, not `src/`.
 | 8 — Security, offline, accessibility foundations | [14-trust-layer.md](14-trust-layer.md), `src/app/lib/crypto.js` | done (encrypted ledger at rest; Vercel deploy gated on Vercel authorization) |
 | 9 — Trust layer: receipts, disputes, staff mode, speaker enrollment | [14-trust-layer.md](14-trust-layer.md), `src/app/screens/DisputesInbox.jsx` | done (receipts queued locally; real WhatsApp/SMS send needs a backend relay) |
 
-`npm test` covers all layers (129 tests); `npm run build` emits the app shell plus the
-developer ledger inspector.
+`npm test` covers all layers. `npm run build` emits the app shell plus the developer ledger
+inspector (`dist/ledger.html`, `noindex`, intentionally not linked in the shopkeeper UI).
+
+## Phase 1–5 visibility check
+
+Everything built through Phase 5 has a user-facing or developer-facing place to inspect it.
+
+| Phase | Built artifact | Where to see it |
+|---|---|---|
+| 1 | Spec, tiers, privacy, risks, 60-row test manifest | `docs/`, `testset/manifest.csv`; human recordings/interviews still pending |
+| 2 | Tokens, 16 wireframes, component gallery, clickable prototype, large-text mode | `design/*.html`; large-text switch in **Reports → Large text** |
+| 3 | Tamper-evident ledger, derived balances, append-only audit | Home balances, **Reports → hash chain**, `/audit`, `dist/ledger.html` |
+| 4 | Deterministic numbers, disambiguation, item notes | **Ask** tab; voice confirmation sheet shows transcript, items, note before save |
+| 5 | Confidence gate, read-back, correction/undo by voice | Bottom-nav mic and Home mic; typed fallback in the voice overlay |
+
+`design/` and `ledger.html` are proof/developer artifacts, not shopkeeper screens. The app's
+own entry points are Home, Customers, Ask, Reports, Audit and Settings.
 
 ## What this prototype is, honestly
 
