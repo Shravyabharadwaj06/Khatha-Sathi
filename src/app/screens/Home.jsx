@@ -9,13 +9,15 @@ import { feedback } from '../lib/feedback.js';
 import Avatar from '../components/Avatar.jsx';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import { navigate } from '../lib/router.js';
+import { isBackupDue } from '../lib/backup.js';
+import InstallPrompt from '../components/InstallPrompt.jsx';
 
 const MONEY = new Set(['credit', 'payment', 'writeoff']);
 
 export default function Home({ lang, onVoice, onManual }) {
   const {
     totals, ageing, events, customers, profileById, settings, setLanguage,
-    verify, undo, lockNow, notify, getOpenDisputes, isDisputed
+    verify, undo, lockNow, notify, getOpenDisputes, isDisputed, updateSettings
   } = useApp();
   const [pendingUndo, setPendingUndo] = useState(null);
 
@@ -30,6 +32,7 @@ export default function Home({ lang, onVoice, onManual }) {
   );
   const verified = useMemo(() => verify().ok, [verify, events]);
   const disputes = getOpenDisputes();
+  const backupDue = isBackupDue(settings);
   const nameFor = (customerId) => profileById.get(customerId)?.name || customerId || '';
 
   const confirmUndo = (event) => {
@@ -62,6 +65,8 @@ export default function Home({ lang, onVoice, onManual }) {
         </div>
       </header>
 
+      <InstallPrompt lang={lang} />
+
       <section className="balance-hero">
         <div className="balance-hero__top">
           <span>{t(lang, 'home.collect')}</span>
@@ -81,6 +86,19 @@ export default function Home({ lang, onVoice, onManual }) {
           <span>{t(lang, 'home.micHint')}</span>
         </button>
       </section>
+
+      {backupDue ? (
+        <section className="backup-nudge" aria-label={t(lang, 'backup.nudgeTitle')}>
+          <div>
+            <strong>{t(lang, 'backup.nudgeTitle')}</strong>
+            <p className="small muted">{t(lang, 'backup.nudgeBody')}</p>
+          </div>
+          <div className="backup-nudge__actions">
+            <button type="button" className="btn btn--primary btn--sm" onClick={() => navigate('/settings')}>{t(lang, 'backup.now')}</button>
+            <button type="button" className="text-btn" onClick={() => updateSettings({ backupReminderDismissedAt: Date.now() })}>{t(lang, 'backup.later')}</button>
+          </div>
+        </section>
+      ) : null}
 
       <div className="home-cards">
         {overdue > 0 ? (

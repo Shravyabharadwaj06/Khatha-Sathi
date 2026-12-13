@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createLedger, DEFAULT_SHOP, STORAGE_KEY } from '../ledger/api.js';
 import { buildSeed } from '../ledger/seed.js';
-import { loadSettings, saveSettings, resetSettings, isPinSet, verifyPin, hashPin, DEFAULT_SETTINGS } from './lib/settings.js';
+import { loadSettings, saveSettings, resetSettings, isPinSet, verifyPin, hashPin, shouldLockOnLaunch, DEFAULT_SETTINGS } from './lib/settings.js';
 import { mergeCustomerRows } from './lib/format.js';
 import { clearLedgerStorage, getLedgerMeta, loadLedgerSnapshot, saveLedgerSnapshot } from './lib/secureStore.js';
+import { storageErrorKey } from './lib/storage.js';
 
 const AppContext = createContext(null);
 
@@ -70,11 +71,28 @@ export function AppProvider({ children }) {
   const ledgerRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [version, setVersion] = useState(0);
-  const [locked, setLocked] = useState(() => !demo && isPinSet(settings));
-  const [needsPin, setNeedsPin] = useState(() => !demo && isPinSet(settings));
+  const [locked, setLocked] = useState(() => shouldLockOnLaunch(settings, { demo }));
+  const [needsPin, setNeedsPin] = useState(() => shouldLockOnLaunch(settings, { demo }));
+  const [storageWarning, setStorageWarning] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const pinRef = useRef(null); // in-memory only
+  // Persistence is async (WebCrypto + IDB). Serialize writes so an older snapshot can never
+  // land after a newer one and silently roll the ledger back.
+  const saveQueueRef = useRef(Promise.resolve());
+
+  // Serialize writes and report failures instead of silently losing the latest entries.
+  const persistSnapshot = useCallback((snapshot, pin = null) => {
+    const write = saveQueueRef.current
+      .catch(() => {})
+      .then(() => saveLedgerSnapshot(snapshot, { pin }))
+      .catch((error) => {
+        setStorageWarning(storageErrorKey(error));
+        return null;
+      });
+    saveQueueRef.current = write;
+    return write;
+  }, []);
 
   // Boot: load ledger (encrypted or plain)
   useEffect(() => {
@@ -96,7 +114,7 @@ export function AppProvider({ children }) {
       try {
         const meta = await getLedgerMeta();
         encrypted = Boolean(meta?.encrypted);
-      } catch { /* ignore */ }
+      } catch (error) { setStorageWarning(storageErrorKey(error)); }
 
       if (encrypted || isPinSet(settings)) {
         // Check if encrypted blob actually exists
@@ -133,8 +151,9 @@ export function AppProvider({ children }) {
         ledgerRef.current = l;
         setLedger(l);
         // Migrate legacy localStorage to IDB
-        saveLedgerSnapshot(l.exportJSON(), {}).catch(() => {});
-      } catch {
+        persistSnapshot(l.exportJSON());
+      } catch (error) {
+        setStorageWarning(storageErrorKey(error));
         const l = makeLedger(emptySeed(settings.shopName), settings);
         if (cancelled) return;
         ledgerRef.current = l;
@@ -154,7 +173,7 @@ export function AppProvider({ children }) {
         setVersion((v) => v + 1);
         if (!demo) {
           const pin = pinRef.current;
-          saveLedgerSnapshot(ledger.exportJSON(), { pin: pin || null }).catch(() => {});
+          persistSnapshot(ledger.exportJSON(), pin || null);
         }
       }
     });
@@ -162,7 +181,7 @@ export function AppProvider({ children }) {
   }, [ledger, demo]);
 
   useEffect(() => {
-    if (!demo) saveSettings(settings);
+    if (!demo && !saveSettings(settings)) setStorageWarning('storage.private');
     document.documentElement.lang = settings.language;
     if (settings.largeText) document.documentElement.setAttribute('data-large', '');
     else document.documentElement.removeAttribute('data-large');
@@ -204,10 +223,10 @@ export function AppProvider({ children }) {
       const l = makeLedger(loaded?.data || emptySeed(next.shopName), next);
       ledgerRef.current = l;
       setLedger(l);
-      await saveLedgerSnapshot(l.exportJSON(), { pin: pin || null }).catch(() => {});
+      await persistSnapshot(l.exportJSON(), pin || null);
     } else if (next?.shopName) {
       try { ledgerRef.current.updateShop({ name: next.shopName, language: next.language }); } catch { /* keep default */ }
-      if (!demo) await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin: pinRef.current || null }).catch(() => {});
+      if (!demo) await persistSnapshot(ledgerRef.current.exportJSON(), pinRef.current || null);
     }
     setLocked(false);
     setNeedsPin(Boolean(next.pinHash));
@@ -303,10 +322,10 @@ export function AppProvider({ children }) {
         ledgerRef.current = l;
         setLedger(l);
         // If we loaded plain but PIN is now set, migrate to encrypted.
-        await saveLedgerSnapshot(l.exportJSON(), { pin }).catch(() => {});
+        await persistSnapshot(l.exportJSON(), pin);
       } else {
         // ledger already in memory; just ensure encrypted persistence is active
-        await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+        await persistSnapshot(ledgerRef.current.exportJSON(), pin);
       }
       setLocked(false);
       setNeedsPin(true);
@@ -322,7 +341,7 @@ export function AppProvider({ children }) {
     pinRef.current = pin;
     setSettings((prev) => ({ ...prev, pinHash }));
     if (ledgerRef.current) {
-      await saveLedgerSnapshot(ledgerRef.current.exportJSON(), { pin }).catch(() => {});
+      await persistSnapshot(ledgerRef.current.exportJSON(), pin);
     }
     setNeedsPin(true);
     return true;
@@ -331,7 +350,8 @@ export function AppProvider({ children }) {
   const lockNow = useCallback(() => {
     if (isPinSet(settings)) {
       setLocked(true);
-      // Drop in-memory ledger when locked so a wrong PIN cannot reveal readable data.
+      // Drop in-memory ledger and PIN when locked so a wrong PIN cannot reveal readable data.
+      pinRef.current = null;
       ledgerRef.current = null;
       setLedger(null);
       setVersion((v) => v + 1);
@@ -353,6 +373,7 @@ export function AppProvider({ children }) {
     settings,
     version,
     locked,
+    storageWarning,
     toast,
     notify,
     balances,
