@@ -63,6 +63,8 @@ export function validateData(type, data) {
       if (data.note) out.note = String(data.note).slice(0, 120);
       if (data.transcript) out.transcript = String(data.transcript).slice(0, 300);
       if (data.source) out.source = String(data.source).slice(0, 40);
+      if (data.method) out.method = String(data.method).slice(0, 30).toLowerCase();
+      if (data.externalRef) out.externalRef = String(data.externalRef).slice(0, 80);
       if (data.items && Array.isArray(data.items)) out.items = data.items.slice(0, 20).map((i) => String(i).slice(0, 40));
       if (type === 'writeoff') out.reason = String(data.reason).trim().slice(0, 200);
       return out;
@@ -113,13 +115,18 @@ export function validateData(type, data) {
     }
     case 'message': {
       need(isId(data.customerId), 'NO_CUSTOMER', 'message: customerId is required');
-      need(['whatsapp', 'sms', 'print'].includes(data.channel), 'BAD_CHANNEL', 'message: channel must be whatsapp, sms or print');
+      need(['whatsapp', 'sms', 'print', 'call'].includes(data.channel), 'BAD_CHANNEL', 'message: channel must be whatsapp, sms, print or call');
       need(typeof data.body === 'string' && data.body.trim().length > 0, 'NO_BODY', 'message: body is required');
       return {
         customerId: data.customerId,
         channel: data.channel,
         body: String(data.body).slice(0, 500),
-        status: ['queued', 'sent', 'failed', 'blocked'].includes(data.status) ? data.status : 'queued'
+        status: ['queued', 'sent', 'failed', 'blocked'].includes(data.status) ? data.status : 'queued',
+        ...(data.source ? { source: String(data.source).slice(0, 40) } : {}),
+        ...(data.purpose ? { purpose: String(data.purpose).slice(0, 40) } : {}),
+        ...(data.tone ? { tone: String(data.tone).slice(0, 20) } : {}),
+        ...(data.promiseId ? { promiseId: String(data.promiseId).slice(0, 80) } : {}),
+        ...(data.externalRef ? { externalRef: String(data.externalRef).slice(0, 80) } : {})
       };
     }
     default:

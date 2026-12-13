@@ -432,6 +432,10 @@ const en = {
   'toast.customerAdded': 'Customer added',
   'toast.languageChanged': 'Language changed',
   'toast.copied': 'Copied',
+  'collections.promiseNoCustomer': 'I heard a payment promise, but not who it was for. Please say the customer name and when they will pay.',
+  'collections.promiseNoBalance': '{name} has no balance to collect.',
+  'collections.promiseSaved': 'Promise saved for {name}: {amount} by {date}.',
+
 
   'install.title': 'Install Khatha-Sathi',
   'install.body': 'Use it like an app, even when the internet is gone.',
@@ -922,6 +926,10 @@ const hi = {
   'toast.customerAdded': 'ग्राहक जुड़ गया',
   'toast.languageChanged': 'भाषा बदली',
   'toast.copied': 'कॉपी हो गया',
+  'collections.promiseNoCustomer': 'भुगतान का वादा समझ आया, लेकिन ग्राहक का नाम नहीं मिला। नाम और तारीख फिर से बोलिए।',
+  'collections.promiseNoBalance': '{name} का कोई बकाया नहीं है।',
+  'collections.promiseSaved': '{name} का वादा सेव हुआ: {amount}, {date} तक।',
+
 
   'install.title': 'Khatha-Sathi install करें',
   'install.body': 'ऐप की तरह इस्तेमाल करें — इंटरनेट बंद हो तब भी।',
@@ -1412,6 +1420,10 @@ const kn = {
   'toast.customerAdded': 'ಗ್ರಾಹಕ ಸೇರಿಸಲಾಗಿದೆ',
   'toast.languageChanged': 'ಭಾಷೆ ಬದಲಾಗಿದೆ',
   'toast.copied': 'ನಕಲಿಸಲಾಗಿದೆ',
+  'collections.promiseNoCustomer': 'ಪಾವತಿಯ ಭರವಸೆ ಕೇಳಿಸಿತು, ಆದರೆ ಗ್ರಾಹಕರ ಹೆಸರು ಸಿಗಲಿಲ್ಲ. ಹೆಸರು ಮತ್ತು ದಿನಾಂಕ ಮತ್ತೆ ಹೇಳಿ.',
+  'collections.promiseNoBalance': '{name} ಅವರಿಗೆ ಬಾಕಿ ಇಲ್ಲ.',
+  'collections.promiseSaved': '{name} ಭರವಸೆ ಉಳಿಸಲಾಗಿದೆ: {amount}, {date} ಒಳಗೆ.',
+
 
   'install.title': 'Khatha-Sathi ಅನುಸ್ಥಾಪಿಸಿ',
   'install.body': 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದಿದ್ದರೂ ಆಪ್‌ನಂತೆ ಬಳಸಿ.',
