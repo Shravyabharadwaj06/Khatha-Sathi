@@ -83,3 +83,18 @@ test('local wake-word listener is unsupported without browser audio APIs', () =>
   const listener = createLocalWakeWordListener({ settings: {}, detect: async () => ({ detected: true }) });
   assert.equal(listener.supported, false);
 });
+
+test('orb: Chotu lives on the same page — wake opens the panel, never navigates', async () => {
+  const { readFileSync } = await import('node:fs');
+  const wake = readFileSync(new URL('../src/app/components/ChotuWake.jsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../src/app/App.jsx', import.meta.url), 'utf8');
+  const orb = readFileSync(new URL('../src/app/components/ChotuOrb.jsx', import.meta.url), 'utf8');
+  // Wake event opens the inline panel instead of routing to /chotu.
+  assert.match(wake, /khatha:chotu-wake/);
+  assert.doesNotMatch(wake, /navigate\('\/chotu'\)/);
+  // Orb is mounted app-wide and listens for the wake event on the current page.
+  assert.match(app, /<ChotuOrb onUseAppVoice=\{\(\) => startVoice\(\)\} \/>/);
+  assert.match(orb, /khatha:chotu-wake/);
+  assert.match(orb, /chotu-orb/);
+  assert.match(orb, /chotu-panel/);
+});

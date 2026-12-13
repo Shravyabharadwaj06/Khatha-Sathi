@@ -426,7 +426,11 @@ def chat(body: ChatBody):
     if not message:
         raise HTTPException(status_code=400, detail="Message is empty")
     with _ledger_lock:
-        session = _get_session(session_id, language)
+        try:
+            session = _get_session(session_id, language)
+        except RuntimeError as exc:
+            # Missing GROQ_API_KEY etc. must read as "not configured", not a 500 crash.
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         _apply_ledger(session, body.ledger)
         try:
             result = session["engine"].handle(message)

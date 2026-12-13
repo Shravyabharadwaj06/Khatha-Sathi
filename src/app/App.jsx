@@ -25,6 +25,7 @@ import DisputesInbox from './screens/DisputesInbox.jsx';
 import SettingsScreen from './screens/Settings.jsx';
 import Chotu from './screens/Chotu.jsx';
 import ChotuWake from './components/ChotuWake.jsx';
+import ChotuOrb from './components/ChotuOrb.jsx';
 import LockScreen from './screens/LockScreen.jsx';
 import VoiceOverlay from './components/VoiceOverlay.jsx';
 import ConfirmSheet from './components/ConfirmSheet.jsx';
@@ -1073,6 +1074,7 @@ export default function App() {
       </main>
 
       <ChotuWake />
+      <ChotuOrb onUseAppVoice={() => startVoice()} />
       <BottomNav active={route.name} lang={lang} onMic={() => startVoice()} />
 
       {flow.mode === 'review' ? (
