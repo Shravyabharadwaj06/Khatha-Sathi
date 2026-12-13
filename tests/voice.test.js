@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor } from '../src/app/lib/voice/gate.js';
+import { gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor, clarifyChoiceForAnswer } from '../src/app/lib/voice/gate.js';
 import { findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets } from '../src/app/lib/voice/targets.js';
 import { parseGnaniMessage, hotwordPayload, takeFrames, padFrame, COMMIT_SETTLE_MS } from '../src/app/lib/voice/gnani.js';
 import { createRecognizer, createRecognizerWithFallback } from '../src/app/lib/speech.js';
@@ -292,6 +292,42 @@ test('fallback: uncreatable primary goes straight to the fallback', () => {
   });
   rec.start();
   assert.equal(browserStarts, 1);
+});
+
+test('clarify answers by voice: yes/no, amount and customer name map to choices', () => {
+  const newCustomer = [
+    { kind: 'new_customer', value: true, label: 'Yes' },
+    { kind: 'new_customer', value: false, label: 'No' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('haan', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('Yes', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('ಹೌದು', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('nahi', newCustomer), newCustomer[1]);
+  assert.equal(clarifyChoiceForAnswer('no', newCustomer), newCustomer[1]);
+  assert.equal(clarifyChoiceForAnswer('maybe later', newCustomer), null);
+  assert.equal(clarifyChoiceForAnswer('', newCustomer), null);
+
+  const amounts = [
+    { kind: 'amount', value: 200, label: '₹200' },
+    { kind: 'amount', value: 340, label: '₹340' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('teen sau chaalis', amounts), amounts[1]);
+  assert.equal(clarifyChoiceForAnswer('₹200', amounts), amounts[0]);
+
+  const customers = [
+    { kind: 'customer', value: 'c1', label: 'Ramesh' },
+    { kind: 'customer', value: 'c2', label: 'Shanti' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('Shanti', customers), customers[1]);
+  assert.equal(clarifyChoiceForAnswer('ramesh hai', customers), customers[0]);
+  assert.equal(clarifyChoiceForAnswer('Ganesh', customers), null);
+});
+
+test('clarify questions are spoken, then listened to (App wiring)', () => {
+  const app = readFileSync(new URL('../src/app/App.jsx', import.meta.url), 'utf8');
+  assert.match(app, /const listenForClarifyAnswer = async/);
+  assert.match(app, /listenForClarifyAnswer\(clarify\.question, language\)/);
+  assert.doesNotMatch(app, /speakText\(clarify\.question/);
 });
 
 test('spoken replies: audio unlock/playback degrade safely without a browser', async () => {

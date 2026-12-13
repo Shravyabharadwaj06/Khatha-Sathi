@@ -3,6 +3,7 @@
 // This module is pure so the policy can be tested without a microphone or browser.
 
 import { CONFIDENCE } from '../../../nlu/parse.js';
+import { parseAmount } from '../../../nlu/numbers.js';
 import { t } from '../i18n.js';
 import { rupees } from '../format.js';
 
@@ -197,6 +198,31 @@ export function isYesPhrase(text) {
 /** True when a short reply declines the question. */
 export function isNoPhrase(text) {
   return tokensOf(text).some((word) => NO_WORDS.has(word));
+}
+
+/**
+ * Map a spoken answer to a clarify choice: yes/no for boolean choices
+ * (new-customer confirm), a parsed amount for amount choices, or the
+ * spoken customer/label text. Returns null when nothing matches —
+ * the caller keeps listening / falls back to the tapped buttons.
+ */
+export function clarifyChoiceForAnswer(text, choices = []) {
+  const value = String(text ?? '').trim();
+  if (!value || !choices?.length) return null;
+  const yesChoice = choices.find((c) => c.value === true);
+  const noChoice = choices.find((c) => c.value === false);
+  if (yesChoice && isYesPhrase(value)) return yesChoice;
+  if (noChoice && isNoPhrase(value)) return noChoice;
+  const amount = parseAmount(value);
+  if (amount != null) {
+    const byAmount = choices.find((c) => c.kind === 'amount' && Number(c.value) === amount);
+    if (byAmount) return byAmount;
+  }
+  const spoken = tokensOf(value).join(' ');
+  return choices.find((c) => {
+    const label = tokensOf(c.label || '').join(' ');
+    return label && (spoken === label || (label.length >= 3 && spoken.includes(label)));
+  }) || null;
 }
 
 /** True when a short read-back reply means “cancel that entry”. */
