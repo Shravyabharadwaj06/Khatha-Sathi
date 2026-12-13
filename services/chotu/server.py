@@ -77,8 +77,13 @@ VOICE_LANGUAGE_MAP = {
 }
 
 app = FastAPI(title="Khatha-Sathi Chotu local service", version=APP_VERSION)
+# Localhost by default. For a deployed frontend, set CHOTU_CORS_ORIGINS to a
+# comma-separated allowlist (e.g. https://your-shop.vercel.app) — never "*":
+# this service spends the owner's Groq/Gnani keys and has no auth of its own.
+_extra_origins = [o.strip().rstrip("/") for o in os.getenv("CHOTU_CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=_extra_origins,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
@@ -626,7 +631,7 @@ if __name__ == "__main__":
 
     uvicorn.run(
         "server:app",
-        host="127.0.0.1",
+        host=os.getenv("CHOTU_HOST", "127.0.0.1"),
         port=int(os.getenv("CHOTU_PORT", "8790")),
         reload=False,
     )
