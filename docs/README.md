@@ -17,6 +17,7 @@ answers *what we are building, for whom, and how we will judge it*.
 | [board.md](board.md) | The 15 phases as issues, with Phase 1's checklist. |
 | [15-everyday-power.md](15-everyday-power.md) | Everyday power features. |
 | [16-offline-data-safety.md](16-offline-data-safety.md) | PWA, backups, storage failure handling and PIN-on-launch. |
+| [17-phase0-foundation.md](17-phase0-foundation.md) | Phase 0: secret handling, env matrix, service contracts/fakes, frozen data model v1. |
 
 ## Phase 1 status
 
@@ -103,8 +104,9 @@ Vercel deploy needs the repo owner's Vercel authorization; Gnani needs its key/r
 ## What this prototype is, honestly
 
 - React + Vite, all client-side, ledger in IndexedDB (with an encrypted local snapshot when PIN is enabled). No server, no accounts, no sync.
-- STT/TTS are the browser's Web Speech API. Gnani is **not** connected; `VITE_GNANI_API_KEY`
-  only flips a status string in `src/lib/speech.js`.
+- STT/TTS are the browser's Web Speech API by default. Gnani runs only through the
+  server-side relay in `scripts/voice-relay.mjs`; API keys are never read from
+  browser `VITE_*` variables (see [17-phase0-foundation.md](17-phase0-foundation.md)).
 - Parsing is deterministic (`src/nlu/parse.js`) with an optional strict LLM cross-check, not open-ended generation.
 - So Phase 1's spec describes the *target* product; gaps against today's code are marked
   **GAP** so we don't claim behaviour we haven't built.

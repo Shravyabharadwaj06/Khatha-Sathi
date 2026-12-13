@@ -1,19 +1,19 @@
-// Voice layer. Browser Web Speech API works with no keys. A cloud engine (e.g. Gnani)
-// would need VITE_GNANI_API_KEY; without it the UI shows a "key not set" message
-// and keeps working through browser voice or typed commands.
+// Voice layer. Browser Web Speech API works with no keys. Cloud speech must go
+// through the server-side relay in `scripts/voice-relay.mjs`; API keys are never
+// read from browser `VITE_*` variables.
 
 export const LANGS = { English: 'en-IN', 'हिंदी': 'hi-IN', 'ಕನ್ನಡ': 'kn-IN' };
 
 export function voiceStatus() {
   const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  const cloudKey = (import.meta.env?.VITE_GNANI_API_KEY || '').trim();
   return {
     browserSTT: Boolean(SR),
     browserTTS: typeof window !== 'undefined' && 'speechSynthesis' in window,
-    cloudKeySet: Boolean(cloudKey),
-    message: cloudKey
-      ? 'Cloud voice key found (cloud engine not connected in this prototype). Using browser voice.'
-      : 'Cloud voice key not set. Using browser voice or typed commands.',
+    // Compatibility flag for the legacy prototype UI. The browser never holds a
+    // cloud key; cloud speech is available only when a relay URL is configured
+    // in the shipped app (`src/app/lib/voice/config.js`).
+    cloudKeySet: false,
+    message: 'Cloud voice runs through the server-side relay. Using browser voice or typed commands.',
   };
 }
 

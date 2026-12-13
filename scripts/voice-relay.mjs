@@ -17,6 +17,11 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 const PORT = Number(process.env.VOICE_RELAY_PORT || 8787);
 const GNANI_KEY = String(process.env.GNANI_API_KEY || '').trim();
+const GROQ_KEY = String(process.env.GROQ_API_KEY || '').trim();
+const GROQ_MODEL = String(process.env.GROQ_MODEL || 'openai/gpt-oss-20b').trim();
+const GNANI_STT_MODEL = String(process.env.GNANI_STT_MODEL || 'prisma-v3.0').trim();
+const GNANI_TTS_MODEL = String(process.env.GNANI_TTS_MODEL || 'timbre-v3.0').trim();
+const GNANI_TTS_VOICE = String(process.env.GNANI_TTS_VOICE || 'Shivani').trim();
 const STT_URL = 'wss://api.vachana.ai/stt/v3/stream';
 const TTS_URL = 'https://api.vachana.ai/api/v1/tts/inference';
 const LANGUAGES = new Set(['hi-IN', 'kn-IN', 'en-IN', 'indic-auto']);
@@ -60,7 +65,20 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, configured: Boolean(GNANI_KEY) }));
+    res.end(JSON.stringify({
+      ok: true,
+      configured: Boolean(GNANI_KEY),
+      providers: {
+        gnani: Boolean(GNANI_KEY),
+        groq: Boolean(GROQ_KEY)
+      },
+      models: {
+        groq: GROQ_MODEL,
+        gnaniStt: GNANI_STT_MODEL,
+        gnaniTts: GNANI_TTS_MODEL,
+        gnaniTtsVoice: GNANI_TTS_VOICE
+      }
+    }));
     return;
   }
 
@@ -82,8 +100,8 @@ const server = http.createServer(async (req, res) => {
         },
         body: JSON.stringify({
           text: String(payload.text),
-          voice: payload.voice || process.env.GNANI_TTS_VOICE || 'Shivani',
-          model: payload.model || process.env.GNANI_TTS_MODEL || 'timbre-v3.0',
+          voice: GNANI_TTS_VOICE,
+          model: GNANI_TTS_MODEL,
           language: payload.language || 'hi-IN',
           audio_config: payload.audio_config || { sample_rate: 48000, container: 'mp3', bitrate: '128k' }
         })
@@ -127,7 +145,7 @@ server.on('upgrade', (req, socket, head) => {
   }
 
   const language = url.searchParams.get('language_code') || 'hi-IN';
-  const model = url.searchParams.get('model') || 'prisma-v3.0';
+  const model = GNANI_STT_MODEL;
   const keyterms = url.searchParams.get('keyterms') || '';
   if (!LANGUAGES.has(language)) {
     socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
