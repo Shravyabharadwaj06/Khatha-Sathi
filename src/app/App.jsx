@@ -36,6 +36,7 @@ import Statement from './screens/Statement.jsx';
 import BahiImport from './screens/BahiImport.jsx';
 import Suppliers from './screens/Suppliers.jsx';
 import { parseSupplierCommand } from './lib/supplier.js';
+import { parsePromiseCommand } from './lib/collections.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
@@ -617,6 +618,44 @@ export default function App() {
     setFlow({ mode: 'voice', state: 'thinking', transcript: value, error: '' });
 
     if (handleVoiceCustomerCommand(value, language)) return;
+
+    // Collections: a spoken "kal dunga" becomes a tracked promise, not a balance edit.
+    const promise = parsePromiseCommand(value, customers, { now: Date.now() });
+    if (promise) {
+      const customer = promise.customerId ? customers.find((c) => c.id === promise.customerId) : null;
+      if (!customer) {
+        const message = t(language, 'collections.promiseNoCustomer');
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      const amount = promise.amount || Math.round(Number(customer.balance) || 0);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        const message = t(language, 'collections.promiseNoBalance', { name: customer.name });
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      try {
+        stopReadback();
+        append('promise', { customerId: customer.id, amount, dueAt: promise.dueAt });
+        clarifyCtxRef.current = null;
+        feedback.success();
+        notify(t(language, 'collections.promiseSaved', {
+          name: customer.name,
+          amount: rupees(amount),
+          date: new Intl.DateTimeFormat(language === 'kn' ? 'kn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(new Date(promise.dueAt))
+        }), 'ok');
+        setFlow(IDLE);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
 
     // Reverse khata: supplier voice commands ("supplier Stock se 1200 liye").
     const supplierCmd = parseSupplierCommand(value, getSuppliers());
