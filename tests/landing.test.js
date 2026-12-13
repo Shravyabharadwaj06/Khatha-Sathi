@@ -18,6 +18,18 @@ test('landing: assets ship in public/', () => {
   assert.ok(existsSync(new URL('../public/chotu-hero.mp4', import.meta.url)));
 });
 
+test('landing: supplied front-end replaced in — Setup flow + functional Chotu orb on the page', () => {
+  // Their Setup flow ships verbatim and is reachable at #/setup.
+  assert.ok(existsSync(new URL('../src/landing/Setup.jsx', import.meta.url)));
+  assert.match(read('src/landing/main.jsx'), /#\/setup/);
+  // Chotu lives on the landing page itself: floating orb, wake phrase, chat to the local service.
+  const orb = read('src/landing/ChotuLandingOrb.jsx');
+  assert.match(orb, /createWakePhraseListener/);
+  assert.match(orb, /127\.0\.0\.1:8790/);
+  assert.match(orb, /chotu-orb/);
+  assert.match(read('src/landing/Landing.jsx'), /<ChotuLandingOrb \/>/);
+});
+
 test('landing: every built screen is featured with a deep link into the app', () => {
   const jsx = read('src/landing/Landing.jsx');
   for (const route of ['/ask', '/customers', '/audit', '/reports', '/bahi', '/khata', '/disputes', '/settings']) {
