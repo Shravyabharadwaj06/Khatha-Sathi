@@ -4,7 +4,7 @@ import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
 import { navigate } from '../lib/router.js';
-import { speakText } from '../lib/speech.js';
+import { speakText, unlockAudio, playAudioBlob } from '../lib/speech.js';
 import { createWakePhraseListener, wakePhraseSupported } from '../lib/wake.js';
 import {
   DEFAULT_CHOTU_ENDPOINT,
@@ -148,15 +148,23 @@ export default function Chotu({ lang }) {
     if (!text) return;
     try {
       const blob = await chotuSpeak(settings, text, lang);
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => URL.revokeObjectURL(url);
-      audio.onerror = () => URL.revokeObjectURL(url);
-      await audio.play();
+      // Play through the gesture-unlocked AudioContext when we have one;
+      // a bare Audio().play() seconds after the tap is autoplay-blocked.
+      const played = await playAudioBlob(blob);
+      if (!played.ok) throw new Error('playback failed');
     } catch {
       try { await speakText(text, lang); } catch { /* optional */ }
     }
   }, [settings, lang]);
+
+  // Greet out loud once the service answers (the header text alone is silent).
+  const greetedRef = useRef(false);
+  useEffect(() => {
+    if (enabled && health.state === 'ok' && !greetedRef.current) {
+      greetedRef.current = true;
+      speakReply(t(lang, 'chotu.greeting')).catch(() => {});
+    }
+  }, [enabled, health.state, lang, speakReply]);
 
   const matchCustomer = (entry, localCustomers) => {
     const byId = localCustomers.find((customer) => String(customer.id) === String(entry.customer_id));
@@ -273,6 +281,7 @@ export default function Chotu({ lang }) {
       return;
     }
     try {
+      unlockAudio(); // inside the tap gesture, so the spoken reply can play later
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });
