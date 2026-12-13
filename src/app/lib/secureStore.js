@@ -86,7 +86,7 @@ export async function saveLedgerSnapshot(snapshot, { pin = null } = {}) {
     return { encrypted: false };
   }
   // no IDB fallback
-  try { localStorage.setItem(LEGACY_LOCAL_KEY, JSON.stringify(snapshot)); } catch { /* ignore */ }
+  localStorage.setItem(LEGACY_LOCAL_KEY, JSON.stringify(snapshot));
   return { encrypted: false, fallback: 'localStorage' };
 }
 

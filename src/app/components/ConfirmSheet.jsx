@@ -102,7 +102,7 @@ export default function ConfirmSheet({ draft, lang, customers, onClose, onConfir
       customerId: selectedId || null,
       newCustomerName: selectedId ? null : cleanQuery,
       note: note.trim() || null,
-      items: items.slice(0, 20),
+      items: items.slice(0, 20).map((i) => String(i).slice(0, 40)),
       transcript: draft?.transcript || ''
     });
   };

@@ -23,7 +23,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   staffMode: false,                // staff entries tagged with staffName
   staffName: '',                    // who the shop records as "added by"
   approvalThreshold: 500,           // entries above this need owner approval when staff mode is on
-  speakers: []                      // [{ id, name, phrase, enrolledAt }] best-effort enrollment
+  speakers: [],                     // [{ id, name, phrase, enrolledAt }] best-effort enrollment
+  // Phase 11 — offline-first and data safety
+  lastBackupAt: 0,                  // last successful JSON/encrypted JSON export
+  backupReminderDismissedAt: 0      // snoozes the weekly reminder for seven days
 });
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -69,4 +72,9 @@ export function resetSettings(storage = isBrowser ? window.localStorage : null) 
   } catch {
     return false;
   }
+}
+
+/** Setting a PIN is what enables the launch lock; without one the app opens directly. */
+export function shouldLockOnLaunch(settings, { demo = false } = {}) {
+  return !demo && isPinSet(settings);
 }

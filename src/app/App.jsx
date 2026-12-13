@@ -36,13 +36,14 @@ import Statement from './screens/Statement.jsx';
 import BahiImport from './screens/BahiImport.jsx';
 import Suppliers from './screens/Suppliers.jsx';
 import { parseSupplierCommand } from './lib/supplier.js';
+import { parsePromiseCommand } from './lib/collections.js';
 
 const IDLE = { mode: 'idle' };
 const READBACK_WINDOW_MS = 6000;
 
 export default function App() {
   const app = useApp();
-  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier } = app;
+  const { settings, customers, locked, ready, append, addCustomer, notify, toast, getSuppliers, appendSupplier, storageWarning } = app;
   const route = useRoute();
   const lang = settings.language;
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -597,6 +598,44 @@ export default function App() {
 
     if (handleVoiceCustomerCommand(value, language)) return;
 
+    // Collections: a spoken "kal dunga" becomes a tracked promise, not a balance edit.
+    const promise = parsePromiseCommand(value, customers, { now: Date.now() });
+    if (promise) {
+      const customer = promise.customerId ? customers.find((c) => c.id === promise.customerId) : null;
+      if (!customer) {
+        const message = t(language, 'collections.promiseNoCustomer');
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      const amount = promise.amount || Math.round(Number(customer.balance) || 0);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        const message = t(language, 'collections.promiseNoBalance', { name: customer.name });
+        setFlow({ mode: 'voice', state: 'error', transcript: value, error: message });
+        feedback.error();
+        speakText(message, language).catch(() => {});
+        return;
+      }
+      try {
+        stopReadback();
+        append('promise', { customerId: customer.id, amount, dueAt: promise.dueAt });
+        clarifyCtxRef.current = null;
+        feedback.success();
+        notify(t(language, 'collections.promiseSaved', {
+          name: customer.name,
+          amount: rupees(amount),
+          date: new Intl.DateTimeFormat(language === 'kn' ? 'kn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(new Date(promise.dueAt))
+        }), 'ok');
+        setFlow(IDLE);
+        return;
+      } catch {
+        feedback.error();
+        notify(t(language, 'voice.error'), 'error');
+        return;
+      }
+    }
+
     // Reverse khata: supplier voice commands ("supplier Stock se 1200 liye").
     const supplierCmd = parseSupplierCommand(value, getSuppliers());
     if (supplierCmd) {
@@ -967,6 +1006,12 @@ export default function App() {
   return (
     <div className="app">
       {!online ? <div className="offline-banner" role="status" aria-live="polite">{t(lang, 'offline.banner')}</div> : null}
+      {storageWarning ? (
+        <div className="storage-banner" role="alert">
+          <span>{t(lang, storageWarning)}</span>
+          <button type="button" className="text-btn" onClick={() => navigate('/settings')}>{t(lang, 'storage.action')}</button>
+        </div>
+      ) : null}
       <main className="app__main">
         {route.name === 'home' ? (
           <Home lang={lang} onVoice={() => startVoice()} onManual={() => openManual()} />
