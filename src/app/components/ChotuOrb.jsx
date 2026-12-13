@@ -13,6 +13,7 @@ import {
   chotuVerifyVoice,
   ledgerSnapshot, publishVoiceActive
 } from '../lib/chotu.js';
+import { speakText, unlockAudio } from '../lib/speech.js';
 
 const SESSION_KEY = 'ks-chotu-session-v1';
 
@@ -66,12 +67,14 @@ export default function ChotuOrb({ onUseAppVoice }) {
     setLog((current) => [...current.slice(-30), { role, text: String(text ?? ''), ...extra }]);
   }, []);
 
-  // Greeting once, when the panel first opens.
+  // Greeting once, when the panel first opens — spoken as well as shown.
   const greetedRef = useRef(false);
   useEffect(() => {
     if (open && !greetedRef.current) {
       greetedRef.current = true;
       push('assistant', t(lang, 'chotu.greeting'));
+      unlockAudio();
+      speakText(t(lang, 'chotu.greeting'), lang).catch(() => {});
     }
     if (open) {
       const timer = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 250);
@@ -115,6 +118,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       amount: Math.round(Number(entry.amount)),
       kind: entry.kind === 'payment' ? 'payment' : 'credit'
     }));
+    clearAutoCommit();
     if (prepared.some((entry) => !entry.name || !Number.isInteger(entry.amount) || entry.amount <= 0)) {
       push('assistant', t(lang, 'chotu.invalidEntries'));
       return;
@@ -146,6 +150,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       push('assistant', ack.reply || t(lang, 'chotu.committed'));
       notify(t(lang, 'chotu.committed'), 'ok');
       feedback.success();
+      speakText(ack.reply || t(lang, 'chotu.committed'), lang).catch(() => {});
     } catch (error) {
       for (const eventId of appended.reverse()) {
         try { undo(eventId, 'Chotu commit failed'); } catch { /* best effort */ }
@@ -158,6 +163,50 @@ export default function ChotuOrb({ onUseAppVoice }) {
     }
   }, [sessionId, customers, lang, settings, append, undo, addCustomer, sendReceipt, notify, push]);
 
+  // Auto-save window (mirrors the Chotu screen): after the spoken
+  // "should I record?" the entry saves itself unless cancelled — by the
+  // Cancel button or by saying "cancel" (engine clears its pending copy).
+  const pendingTimerRef = useRef(null);
+  const pendingKeyRef = useRef('');
+  const busyRef = useRef(false);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => () => { if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current); }, []);
+
+  const clearAutoCommit = useCallback(() => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+    pendingKeyRef.current = '';
+  }, []);
+
+  const scheduleAutoCommit = useCallback((entries, activeSession) => {
+    clearAutoCommit();
+    const key = entries.map((e) => `${e.customer_name}|${e.kind}|${e.amount}`).join(',');
+    pendingKeyRef.current = key;
+    const attempt = (retries = 0) => {
+      pendingTimerRef.current = setTimeout(() => {
+        if (pendingKeyRef.current !== key) return;
+        if (busyRef.current && retries < 3) { attempt(retries + 1); return; }
+        pendingTimerRef.current = null;
+        commitEntries(entries, { activeSession }).catch(() => {});
+      }, retries === 0 ? 8000 : 2000);
+    };
+    attempt(0);
+  }, [clearAutoCommit, commitEntries]);
+
+  const cancelPending = async () => {
+    if (busy) return;
+    clearAutoCommit();
+    setPending(null);
+    setBusy(true);
+    try {
+      await sendMessage('cancel');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const sendMessage = useCallback(async (textOverride) => {
     const message = String(textOverride ?? draft).trim();
     if (!message || busy) return;
@@ -169,6 +218,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       push('assistant', t(lang, 'chotu.verifyFirst'));
       return;
     }
+    unlockAudio(); // typed sends never tapped the mic: unlock here (gesture) so the spoken reply can play
     setDraft('');
     setBusy(true);
     push('user', message);
@@ -182,11 +232,18 @@ export default function ChotuOrb({ onUseAppVoice }) {
       const result = payload.result || {};
       const entries = Array.isArray(result.pending_entries) ? result.pending_entries : [];
       push('assistant', result.speak_text || result.reply || t(lang, 'chotu.noReply'), { status: result.status });
+      // The panel used to stay silent: replies were text-only here, unlike
+      // the Chotu screen. Speak them (unless a commit ack will speak next).
+      if (!(entries.length && result.status === 'awaiting_local_commit')) {
+        speakText(result.speak_text || result.reply || '', lang).catch(() => {});
+      }
       setHealthState('ok');
       if (entries.length && result.status === 'awaiting_local_commit') {
         await commitEntries(entries, { activeSession: payload.session_id });
       } else {
         setPending(entries.length ? entries : null);
+        if (entries.length) scheduleAutoCommit(entries, payload.session_id);
+        else clearAutoCommit();
       }
     } catch (error) {
       const text = error?.message || t(lang, 'chotu.transcribeFailed');
@@ -209,6 +266,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       return;
     }
     try {
+      unlockAudio(); // inside the tap gesture, so spoken replies can play later
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });
@@ -307,7 +365,7 @@ export default function ChotuOrb({ onUseAppVoice }) {
       ) : null}
 
       {open ? (
-        <section className="chotu-panel" role="dialog" aria-modal="false" aria-label={t(lang, 'chotu.title')}>
+        <section className="chotu-panel" role="dialog" aria-modal="false" aria-label={t(lang, 'chotu.title')} onPointerDown={() => unlockAudio()}>
           <header className="chotu-panel__head">
             <span className="chotu-panel__avatar" aria-hidden="true"><Sparkles size={18} /></span>
             <div className="chotu-panel__titles">
@@ -350,6 +408,14 @@ export default function ChotuOrb({ onUseAppVoice }) {
                   <span className="num">{rupees(Math.round(Number(entry.amount) || 0))}</span>
                 </p>
               ))}
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                disabled={busy}
+                onClick={cancelPending}
+              >
+                <X size={16} /> {t(lang, 'common.cancel')}
+              </button>
               <button
                 type="button"
                 className="btn btn--primary btn--sm"

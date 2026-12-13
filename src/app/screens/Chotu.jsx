@@ -4,7 +4,7 @@ import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
 import { navigate } from '../lib/router.js';
-import { speakText } from '../lib/speech.js';
+import { speakText, unlockAudio, playAudioBlob } from '../lib/speech.js';
 import { createWakePhraseListener, wakePhraseSupported } from '../lib/wake.js';
 import {
   DEFAULT_CHOTU_ENDPOINT,
@@ -148,15 +148,57 @@ export default function Chotu({ lang }) {
     if (!text) return;
     try {
       const blob = await chotuSpeak(settings, text, lang);
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => URL.revokeObjectURL(url);
-      audio.onerror = () => URL.revokeObjectURL(url);
-      await audio.play();
+      // Play through the gesture-unlocked AudioContext when we have one;
+      // a bare Audio().play() seconds after the tap is autoplay-blocked.
+      const played = await playAudioBlob(blob);
+      if (!played.ok) throw new Error('playback failed');
     } catch {
       try { await speakText(text, lang); } catch { /* optional */ }
     }
   }, [settings, lang]);
+
+  // Auto-save window: after Chotu asks "should I record?", the entry saves
+  // itself unless the user cancels (button, or saying "cancel"). This mirrors
+  // the main voice read-back window and is what makes a single spoken
+  // instruction update the khata table without a second manual step.
+  const pendingTimerRef = useRef(null);
+  const pendingKeyRef = useRef('');
+  const busyRef = useRef(false);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => () => { if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current); }, []);
+
+  const clearAutoCommit = useCallback(() => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+    pendingKeyRef.current = '';
+  }, []);
+
+  const scheduleAutoCommit = useCallback((entries, activeSession) => {
+    clearAutoCommit();
+    const key = entries.map((e) => `${e.customer_name}|${e.kind}|${e.amount}`).join(',');
+    pendingKeyRef.current = key;
+    const attempt = (retries = 0) => {
+      pendingTimerRef.current = setTimeout(() => {
+        if (pendingKeyRef.current !== key) return; // cancelled or superseded
+        if (busyRef.current && retries < 3) { attempt(retries + 1); return; }
+        pendingTimerRef.current = null;
+        commitEntries(entries, { activeSession, auto: true }).catch(() => {});
+      }, retries === 0 ? 8000 : 2000);
+    };
+    attempt(0);
+  }, [clearAutoCommit]);
+
+  // Greet out loud once the service answers (the header text alone is silent).
+  const greetedRef = useRef(false);
+  useEffect(() => {
+    if (enabled && health.state === 'ok' && !greetedRef.current) {
+      greetedRef.current = true;
+      unlockAudio();
+      speakReply(t(lang, 'chotu.greeting')).catch(() => {});
+    }
+  }, [enabled, health.state, lang, speakReply]);
 
   const matchCustomer = (entry, localCustomers) => {
     const byId = localCustomers.find((customer) => String(customer.id) === String(entry.customer_id));
@@ -180,6 +222,7 @@ export default function Chotu({ lang }) {
     if (prepared.some((entry) => !entry.name || !Number.isInteger(entry.amount) || entry.amount <= 0)) {
       throw new Error(t(lang, 'chotu.invalidEntries'));
     }
+    clearAutoCommit();
 
     setBusy(true);
     const appended = [];
@@ -232,6 +275,7 @@ export default function Chotu({ lang }) {
       push('assistant', t(lang, 'chotu.enableHint'));
       return;
     }
+    unlockAudio(); // typed sends never tapped the mic: unlock here (gesture) so the spoken reply can play
     setDraft('');
     setBusy(true);
     push('user', message);
@@ -250,6 +294,9 @@ export default function Chotu({ lang }) {
         await commitEntries(entries, { activeSession: payload.session_id, auto: true });
       } else if (result.speak_text || result.reply) {
         speakReply(result.speak_text || result.reply);
+        // Save automatically after the spoken question unless cancelled.
+        if (entries.length) scheduleAutoCommit(entries, payload.session_id);
+        else clearAutoCommit();
       }
       setHealth({ state: 'ok', data: health.data });
     } catch (error) {
@@ -273,6 +320,7 @@ export default function Chotu({ lang }) {
       return;
     }
     try {
+      unlockAudio(); // inside the tap gesture, so the spoken reply can play later
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
       });
@@ -414,6 +462,7 @@ export default function Chotu({ lang }) {
 
   const cancelPending = async () => {
     if (busy) return;
+    clearAutoCommit();
     setPending(null);
     setBusy(true);
     try {
@@ -445,7 +494,7 @@ export default function Chotu({ lang }) {
   const woke = settings.chotuWakeEnabled;
 
   return (
-    <div className="screen chotu-screen">
+    <div className="screen chotu-screen" onPointerDown={() => unlockAudio()}>
       <header className="screen__top">
         <button type="button" className="icon-btn" onClick={() => navigate('/')} aria-label={t(lang, 'common.back')}>
           <ArrowLeft size={22} />

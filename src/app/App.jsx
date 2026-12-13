@@ -6,10 +6,10 @@ import { buildDraft, findCustomerByName, draftFromConfirmPayload } from './lib/d
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
 import {
-  createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases
+  createRecognizer, speechRecognitionSupport, stopSpeaking, speakText, warmPhrases, unlockAudio
 } from './lib/speech.js';
 import {
-  gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor
+  gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor, clarifyChoiceForAnswer
 } from './lib/voice/gate.js';
 import {
   findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets
@@ -243,7 +243,7 @@ export default function App() {
       intentContext: 'balance'
     });
     clarifyCtxRef.current = { gate, draft: null, language, intentContext: 'balance' };
-    speakText(clarify.question, language).catch(() => {});
+    listenForClarifyAnswer(clarify.question, language).catch(() => {});
   };
 
   const handleBalance = (parsed, language) => {
@@ -268,7 +268,7 @@ export default function App() {
         intentContext: 'balance'
       });
       clarifyCtxRef.current = { gate, draft: null, language, intentContext: 'balance' };
-      speakText(clarify.question, language).catch(() => {});
+      listenForClarifyAnswer(clarify.question, language).catch(() => {});
       return;
     }
     const customer = findCustomerByName(parsed.customer?.name || '', customers);
@@ -405,7 +405,7 @@ export default function App() {
         question: clarify.question, choices: clarify.choices, gate, draft, language
       });
       clarifyCtxRef.current = { gate, draft, language };
-      speakText(clarify.question, language).catch(() => {});
+      listenForClarifyAnswer(clarify.question, language).catch(() => {});
       return;
     }
     if (!draft.customer?.id && !draft.customer?.name) {
@@ -416,7 +416,7 @@ export default function App() {
         question: clarify.question, choices: clarify.choices, gate, draft, language
       });
       clarifyCtxRef.current = { gate, draft, language };
-      speakText(clarify.question, language).catch(() => {});
+      listenForClarifyAnswer(clarify.question, language).catch(() => {});
       return;
     }
     if (!draft.type || !draft.hasIntent) {
@@ -427,7 +427,7 @@ export default function App() {
         question: clarify.question, choices: clarify.choices, gate, draft, language
       });
       clarifyCtxRef.current = { gate, draft, language };
-      speakText(clarify.question, language).catch(() => {});
+      listenForClarifyAnswer(clarify.question, language).catch(() => {});
       return;
     }
     if (draft.isNewCustomer) {
@@ -438,7 +438,7 @@ export default function App() {
         question: clarify.question, choices: clarify.choices, gate, draft, language
       });
       clarifyCtxRef.current = { gate, draft, language };
-      speakText(clarify.question, language).catch(() => {});
+      listenForClarifyAnswer(clarify.question, language).catch(() => {});
       return;
     }
     if (draft.type === 'writeoff') {
@@ -498,6 +498,37 @@ export default function App() {
       draft.hasIntent = true;
     }
     presentDraft(draft, language);
+  };
+
+  // Speak the clarify question, then LISTEN for the answer ("haan", a
+  // customer name, an amount). The overlay previously only accepted taps,
+  // so a shopkeeper who answered by voice heard nothing happen. Listening
+  // starts only after TTS reports it ended, so the recognizer never hears
+  // its own question (same guard as the read-back cancel listener).
+  const listenForClarifyAnswer = async (question, language) => {
+    unlockAudio();
+    const spoken = await speakText(question, language).catch(() => null);
+    if (!spoken?.ended) return;
+    const active = flowRef.current;
+    if (active.mode !== 'voice' || active.state !== 'clarify') return;
+    const choices = active.choices || [];
+    const pick = (text) => {
+      const choice = clarifyChoiceForAnswer(text, choices);
+      if (choice) { stopRecognizer(); handleClarifyChoice(choice); return true; }
+      if (isCancelPhrase(text)) { stopRecognizer(); closeFlow(); return true; }
+      return false;
+    };
+    const recognizer = createRecognizer({
+      lang: language,
+      hotwords: choices.map((c) => String(c.label || '')).filter(Boolean),
+      onFinal: (text) => pick(text),
+      onEnd: (text) => { if (text) pick(text); },
+      onError: () => {}
+    });
+    if (recognizer) {
+      recRef.current = recognizer;
+      recognizer.start();
+    }
   };
 
   const handleUndoVoice = (parsed, language) => {
@@ -756,6 +787,7 @@ export default function App() {
   };
 
   const handleVoiceText = async (text, language = lang) => {
+    unlockAudio(); // typed path never tapped the mic: unlock while still in the submit gesture
     // Phase 13 — Learn Your Shop: fix mis-hearings the shopkeeper has confirmed
     // ("Ramu" -> "Ramesh") before anything parses the transcript.
     const value = applyCorrections(String(text ?? '').trim(), settings.learnedCorrections || []).corrected;
@@ -1029,7 +1061,7 @@ export default function App() {
           language
         });
         clarifyCtxRef.current = { gate, parsed, draft, language };
-        speakText(clarify.question, language).catch(() => {});
+        listenForClarifyAnswer(clarify.question, language).catch(() => {});
         return;
       }
 
@@ -1052,6 +1084,7 @@ export default function App() {
     stopReadback();
     stopSpeaking();
     if (!keepContext) clarifyCtxRef.current = null;
+    unlockAudio(); // inside the tap gesture, so spoken replies can play later
     feedback.mic();
 
     if (!speechRecognitionSupport()) {

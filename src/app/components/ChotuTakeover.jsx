@@ -4,7 +4,7 @@ import { useApp } from '../store.jsx';
 import { t } from '../lib/i18n.js';
 import { feedback } from '../lib/feedback.js';
 import { rupees } from '../lib/format.js';
-import { createRecognizer, speechRecognitionSupport, speakText, stopSpeaking } from '../lib/speech.js';
+import { createRecognizer, speechRecognitionSupport, speakText, stopSpeaking, unlockAudio } from '../lib/speech.js';
 import {
   chotuAckCommit, chotuChat, chotuTranscribe, chotuVerifyVoice, ledgerSnapshot, publishVoiceActive
 } from '../lib/chotu.js';
@@ -226,6 +226,7 @@ export default function ChotuTakeover({ onUseAppVoice }) {
   }, [close, commitEntries, customers, events, finishWithReply, lang, notify, sessionId, totals]);
 
   const startVolumeOrb = useCallback(async () => {
+    unlockAudio();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
@@ -257,6 +258,7 @@ export default function ChotuTakeover({ onUseAppVoice }) {
   }, []);
 
   const startRecorderPath = useCallback(async () => {
+    unlockAudio();
     // Voice-lock / no-SR path: record audio, verify if needed, transcribe via service.
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setStateName('not-recognised');
@@ -412,6 +414,7 @@ export default function ChotuTakeover({ onUseAppVoice }) {
       aria-modal="true"
       aria-label={t(lang, 'chotu.title')}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      onPointerDown={() => unlockAudio()}
     >
       {showEdges ? <div className="chotu-takeover__edges" aria-hidden="true" /> : null}
       <button type="button" className="icon-btn chotu-takeover__close" onClick={close} aria-label={t(lang, 'common.close')}>

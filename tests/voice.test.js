@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor } from '../src/app/lib/voice/gate.js';
+import { gateFor, clarifyFor, isCancelPhrase, isYesPhrase, isNoPhrase, readbackFor, clarifyChoiceForAnswer } from '../src/app/lib/voice/gate.js';
 import { findUndoTarget, findCorrectionTarget, buildCorrectionPatch, liveTargets } from '../src/app/lib/voice/targets.js';
 import { parseGnaniMessage, hotwordPayload, takeFrames, padFrame, COMMIT_SETTLE_MS } from '../src/app/lib/voice/gnani.js';
 import { createRecognizer, createRecognizerWithFallback } from '../src/app/lib/speech.js';
-import { putCachedPhrase, getCachedPhrase, speechCacheSize, clearSpeechCache } from '../src/app/lib/voice/tts.js';
+import { putCachedPhrase, getCachedPhrase, speechCacheSize, clearSpeechCache, unlockAudio, playAudioBlob } from '../src/app/lib/voice/tts.js';
+import { readFileSync } from 'node:fs';
 import { wordErrorRate, entryCorrect, summarize } from '../scripts/noise-lib.mjs';
 
 const draft = (over = {}) => ({
@@ -291,6 +292,67 @@ test('fallback: uncreatable primary goes straight to the fallback', () => {
   });
   rec.start();
   assert.equal(browserStarts, 1);
+});
+
+test('clarify answers by voice: yes/no, amount and customer name map to choices', () => {
+  const newCustomer = [
+    { kind: 'new_customer', value: true, label: 'Yes' },
+    { kind: 'new_customer', value: false, label: 'No' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('haan', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('Yes', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('ಹೌದು', newCustomer), newCustomer[0]);
+  assert.equal(clarifyChoiceForAnswer('nahi', newCustomer), newCustomer[1]);
+  assert.equal(clarifyChoiceForAnswer('no', newCustomer), newCustomer[1]);
+  assert.equal(clarifyChoiceForAnswer('maybe later', newCustomer), null);
+  assert.equal(clarifyChoiceForAnswer('', newCustomer), null);
+
+  const amounts = [
+    { kind: 'amount', value: 200, label: '₹200' },
+    { kind: 'amount', value: 340, label: '₹340' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('teen sau chaalis', amounts), amounts[1]);
+  assert.equal(clarifyChoiceForAnswer('₹200', amounts), amounts[0]);
+
+  const customers = [
+    { kind: 'customer', value: 'c1', label: 'Ramesh' },
+    { kind: 'customer', value: 'c2', label: 'Shanti' }
+  ];
+  assert.equal(clarifyChoiceForAnswer('Shanti', customers), customers[1]);
+  assert.equal(clarifyChoiceForAnswer('ramesh hai', customers), customers[0]);
+  assert.equal(clarifyChoiceForAnswer('Ganesh', customers), null);
+});
+
+test('clarify questions are spoken, then listened to (App wiring)', () => {
+  const app = readFileSync(new URL('../src/app/App.jsx', import.meta.url), 'utf8');
+  assert.match(app, /const listenForClarifyAnswer = async/);
+  assert.match(app, /listenForClarifyAnswer\(clarify\.question, language\)/);
+  assert.doesNotMatch(app, /speakText\(clarify\.question/);
+});
+
+test('spoken replies: audio unlock/playback degrade safely without a browser', async () => {
+  assert.equal(unlockAudio(), false);
+  assert.deepEqual(await playAudioBlob(new Blob(['x'])), { ok: false, ended: false });
+  assert.deepEqual(await playAudioBlob(null), { ok: false, ended: false });
+});
+
+test('spoken replies: every Chotu surface speaks its greeting and its replies', () => {
+  const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  // Orb panel previously pushed text-only messages and never spoke at all.
+  const orb = read('src/app/components/ChotuOrb.jsx');
+  assert.match(orb, /speakText\(result\.speak_text \|\| result\.reply/);
+  assert.match(orb, /speakText\(t\(lang, 'chotu\.greeting'\), lang\)/);
+  assert.match(orb, /unlockAudio\(\); \/\/ inside the tap gesture/);
+  // Chotu screen speaks the greeting once the service answers.
+  const screen = read('src/app/screens/Chotu.jsx');
+  assert.match(screen, /speakReply\(t\(lang, 'chotu\.greeting'\)\)/);
+  // Entries auto-save after the spoken question unless cancelled
+  // (single utterance must be enough to update the khata table).
+  assert.match(screen, /scheduleAutoCommit\(entries, payload\.session_id\)/);
+  assert.match(orb, /scheduleAutoCommit\(entries, payload\.session_id\)/);
+  assert.match(orb, /onClick=\{cancelPending\}/);
+  // Main voice flow unlocks audio inside the mic tap so read-backs can play.
+  assert.match(read('src/app/App.jsx'), /unlockAudio\(\); \/\/ inside the tap gesture/);
 });
 
 test('browser recognizer: interim-only result is salvaged on end, not heard-nothing', () => {

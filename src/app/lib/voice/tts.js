@@ -9,7 +9,74 @@ const MAX_CACHE = 80;
 const phraseCache = new Map(); // key -> { url, provider, text, lang, createdAt }
 
 let currentAudio = null;
+let currentSource = null;
 let currentSeq = 0;
+
+// Browsers reject HTMLAudioElement.play() that happens seconds after a tap
+// (no transient activation left), which silently swallowed spoken replies.
+// Unlocking one shared AudioContext inside a user gesture (mic tap) lets
+// later replies play through it without a fresh gesture.
+let audioCtx = null;
+
+export function unlockAudio() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function playDecoded(arrayBuffer) {
+  if (!audioCtx || audioCtx.state !== 'running') return Promise.resolve(null);
+  return audioCtx.decodeAudioData(arrayBuffer.slice(0)).then((decoded) => new Promise((resolve) => {
+    let done = false;
+    const finish = (ok, ended) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ ok, ended });
+    };
+    const src = audioCtx.createBufferSource();
+    src.buffer = decoded;
+    currentSource = src;
+    src.onended = () => finish(true, true);
+    src.connect(audioCtx.destination);
+    const timer = setTimeout(() => finish(true, false), 10000);
+    try { src.start(); } catch { finish(false, false); }
+  })).catch(() => null);
+}
+
+/** The shared context if running; browsers (Safari especially) suspend it
+ *  when the tab loses focus, so try one resume before giving up on it. */
+async function runningContext() {
+  if (!audioCtx) return null;
+  if (audioCtx.state === 'running') return audioCtx;
+  try { await audioCtx.resume(); } catch { /* needs a fresh gesture; caller falls back */ }
+  return audioCtx.state === 'running' ? audioCtx : null;
+}
+
+/** Play a TTS blob through the unlocked context when possible; media element otherwise. */
+export async function playAudioBlob(blob) {
+  if (!blob) return { ok: false, ended: false };
+  if (await runningContext()) {
+    try {
+      const played = await playDecoded(await blob.arrayBuffer());
+      if (played) return played;
+    } catch { /* fall through to the media element */ }
+  }
+  if (typeof window === 'undefined' || typeof Audio === 'undefined' || typeof URL === 'undefined') {
+    return { ok: false, ended: false };
+  }
+  const url = URL.createObjectURL(blob);
+  const played = await playAudioElement(url);
+  try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+  return played;
+}
 
 function cacheKey(lang, text) {
   return `${lang}:${String(text ?? '').trim()}`;
@@ -61,6 +128,19 @@ function browserSynthesis() {
 }
 
 function playAudio(url) {
+  if (audioCtx && typeof fetch !== 'undefined') {
+    return runningContext().then((ctx) => (ctx
+      ? fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => playDecoded(buf))
+        .then((played) => played || playAudioElement(url))
+        .catch(() => playAudioElement(url))
+      : playAudioElement(url)));
+  }
+  return playAudioElement(url);
+}
+
+function playAudioElement(url) {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') {
     return Promise.resolve({ ok: false, ended: false });
   }
@@ -175,6 +255,10 @@ export function speak(text, lang = 'hi') {
 export function stopSpeaking() {
   currentSeq += 1;
   try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+  if (currentSource) {
+    try { currentSource.stop(); } catch { /* ignore */ }
+    currentSource = null;
+  }
   if (currentAudio) {
     try {
       currentAudio.pause();
