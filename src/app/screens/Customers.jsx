@@ -341,6 +341,7 @@ function CustomerDetail({ customer, lang, onVoice, onManual }) {
                     {disputed ? <span className="disputed-chip"><ShieldAlert size={12} /> {t(lang, 'dispute.underDispute')}</span> : null}
                     {event.actor && event.actor !== 'owner' ? <span className="tiny muted">{t(lang, 'staff.tagged', { name: event.actor })}</span> : null}
                     {event.data?.transcript ? <span className="tiny muted history-row__transcript">“{event.data.transcript}”</span> : null}
+                    {event.data?.items?.length ? <span className="tiny muted">{t(lang, 'audit.items')}: {event.data.items.join(' · ')}</span> : null}
                     {event.data?.reason ? <span className="tiny muted">{event.data.reason}</span> : null}
                     {target ? <button type="button" className="history-row__link" onClick={() => navigate(`/audit/${encodeURIComponent(target.id)}`)}>{t(lang, 'audit.originalEvent')} · #{target.seq}</button> : null}
                     {corrections.map((c) => (

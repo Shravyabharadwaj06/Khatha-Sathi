@@ -177,6 +177,7 @@ export default function Home({ lang, onVoice, onManual }) {
                   <div className="entry-row__main">
                     <strong>{name}</strong>
                     <span className="small muted">{label} · {dayLabel(event.at, lang, t)}</span>
+                    {event.data?.items?.length ? <span className="tiny muted">{event.data.items.join(' · ')}</span> : null}
                     {disputed ? <span className="disputed-chip"><ShieldAlert size={12} /> {t(lang, 'dispute.underDispute')}</span> : null}
                   </div>
                   <div className={`entry-row__amount${isCredit ? '' : ' is-payment'}`}>

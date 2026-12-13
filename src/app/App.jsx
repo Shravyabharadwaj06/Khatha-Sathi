@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from './store.jsx';
 import { useRoute, navigate } from './lib/router.js';
 import { t } from './lib/i18n.js';
-import { buildDraft, findCustomerByName } from './lib/draft.js';
+import { buildDraft, findCustomerByName, draftFromConfirmPayload } from './lib/draft.js';
 import { feedback } from './lib/feedback.js';
 import { rupees } from './lib/format.js';
 import {
@@ -232,6 +232,7 @@ export default function App() {
       if (draft.items?.length) data.items = draft.items.slice(0, 20).map((i) => String(i).slice(0, 40));
       if (draft.type === 'writeoff') data.reason = draft.note || 'Spoken write-off';
       else if (draft.note) data.note = draft.note;
+      if (draft.items?.length) data.items = draft.items;
       if (draft.transcript) data.transcript = draft.transcript;
 
       const event = append(draft.type, data);
@@ -961,6 +962,8 @@ export default function App() {
         isNewCustomer: false,
         amount: null,
         amountOptions: [],
+        note: null,
+        items: [],
         needs: ['amount', ...(customer ? [] : ['customer'])],
         confidence: 1,
         transcript: ''
@@ -969,7 +972,7 @@ export default function App() {
   };
 
   const handleConfirm = (payload) => {
-    commitDraft(draftFromPayload(payload, customers), { language: lang });
+    commitDraft(draftFromConfirmPayload(payload, customers), { language: lang });
   };
 
   const finishOnboarding = (patch) => {

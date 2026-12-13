@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createLedger, createLocalLedger, STORAGE_KEY } from '../src/ledger/api.js';
 import { DEMO_CUSTOMERS } from '../src/ledger/seed.js';
 import { parseEntry } from '../src/nlu/parse.js';
-import { buildDraft, findCustomerByName, suggestCustomers, amountChoices, uniqueAmounts } from '../src/app/lib/draft.js';
+import { buildDraft, draftFromConfirmPayload, findCustomerByName, suggestCustomers, amountChoices, uniqueAmounts } from '../src/app/lib/draft.js';
 import { t, DICTS, missingKeys, LANGUAGES, speechLang } from '../src/app/lib/i18n.js';
 import { mergeCustomerRows, rupees, totalOverdue, relativeDay, initials } from '../src/app/lib/format.js';
 import { hashPin, verifyPin, loadSettings, saveSettings, DEFAULT_SETTINGS } from '../src/app/lib/settings.js';
@@ -185,6 +185,22 @@ test('buildDraft: keeps a confident parsed entry ready to confirm', async () => 
   assert.equal(draft.isNewCustomer, false);
   assert.deepEqual(draft.needs, []);
   assert.equal(draft.unsupported, false);
+});
+
+test('draftFromConfirmPayload: items and transcript survive the edit step', () => {
+  const draft = draftFromConfirmPayload({
+    type: 'credit',
+    amount: 340,
+    customerId: 'c_ramesh',
+    note: 'Monthly khata',
+    items: [' atta ', 'tel', ''],
+    transcript: 'Ramesh ka 340 udhaar atta aur tel ke liye'
+  }, DEMO_CUSTOMERS);
+
+  assert.equal(draft.customer.id, 'c_ramesh');
+  assert.deepEqual(draft.items, ['atta', 'tel']);
+  assert.equal(draft.note, 'Monthly khata');
+  assert.equal(draft.transcript, 'Ramesh ka 340 udhaar atta aur tel ke liye');
 });
 
 test('buildDraft: exposes two amount buttons and asks for the missing amount', () => {
